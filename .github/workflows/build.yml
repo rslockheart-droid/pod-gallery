@@ -1,0 +1,47 @@
+# Builds the POD Gallery Module Android app on GitHub's computers every time something new is uploaded,
+# then puts the APK on the Releases page to download on the phone.
+name: Build POD Gallery APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Accept Android licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Install
+        run: npm install
+      - name: Put the build number in the app
+        run: sed -i "s/__BUILD__/${{ github.run_number }}/" www/index.html
+      - name: Copy the app into the Android project
+        run: npx cap sync android
+      - name: Build the signed APK
+        env:
+          POD_KEY_PASSWORD: ${{ secrets.POD_KEY_PASSWORD }}
+          POD_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [ -z "$POD_KEY_PASSWORD" ]; then echo "The POD_KEY_PASSWORD secret is missing (Settings > Secrets and variables > Actions)."; exit 1; fi
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk PODGallery.apk
+          gh release create "build-${{ github.run_number }}" PODGallery.apk \
+            --title "POD Gallery Module · build ${{ github.run_number }}" \
+            --notes "Build ${{ github.run_number }}. On the phone: download PODGallery.apk and install it over the old one. Never uninstall first." \
+            --latest

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">POD Gallery</string>
+    <string name="title_activity_main">POD Gallery Module</string>
+    <string name="package_name">app.podgallery.android</string>
+    <string name="custom_url_scheme">app.podgallery.android</string>
+</resources>
