@@ -728,8 +728,11 @@ function renderAll2(keep){
  placeScrub();
  main.scrollTop=keep?sc:0;
  observeTiles();
- if(S.dir){var dd=S.dir;S.dir='';anim(dd);}
+ if(S.dir){var dd=S.dir;S.dir='';anim(dd);waveIn();}
 }
+function waveIn(){if(reduced()||!main.animate)return;var H=window.innerHeight||800,els=main.querySelectorAll('.tile,.frow,.ccard,.row,.lbl,.newqf,.hidhd');
+ for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0)continue;if(r.top>H)break;var d=Math.max(0,Math.min(420,(r.top-60)/H*380));
+  try{els[i].animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:300,delay:d,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'});}catch(e){}}}
 
 /* ---------- thumbnails, loaded only for what is on screen ---------- */
 function applyThumb(id){var u=THUMB[id];if(!u)return;var els=main.querySelectorAll('.tile[data-id="'+id+'"],.fth[data-id="'+id+'"]');for(var i=0;i<els.length;i++){els[i].style.backgroundImage='url("'+u+'")';els[i].classList.add('ld');}}
