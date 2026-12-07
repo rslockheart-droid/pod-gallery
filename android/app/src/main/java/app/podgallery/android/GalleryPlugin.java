@@ -45,6 +45,8 @@ import org.json.JSONObject;
 public class GalleryPlugin extends Plugin {
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    /** The add-on's calls wait here, so Capacitor's single shared thread stays free for everything else. */
+    private final ExecutorService calls = Executors.newFixedThreadPool(3);
 
     private String alias() {
         return Build.VERSION.SDK_INT >= 33 ? "media33" : "media";
@@ -82,7 +84,17 @@ public class GalleryPlugin extends Plugin {
 
     /** Every photo on the phone: [id, time in ms, folder id, width, height, modified seconds]. */
     @PluginMethod
-    public void list(PluginCall call) {
+    public void list(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                listNow(call);
+            } catch (Throwable t) {
+                call.reject("list failed: " + t);
+            }
+        });
+    }
+
+    private void listNow(PluginCall call) {
         if (!granted()) {
             call.reject("No access to photos yet");
             return;
@@ -182,7 +194,17 @@ public class GalleryPlugin extends Plugin {
 
     /** Thumbnails for a batch: items [{id, mod}], size. Returns {paths: {id: file path}}. */
     @PluginMethod
-    public void thumbs(PluginCall call) {
+    public void thumbs(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                thumbsNow(call);
+            } catch (Throwable t) {
+                call.reject("thumbs failed: " + t);
+            }
+        });
+    }
+
+    private void thumbsNow(PluginCall call) {
         JSArray arr = call.getArray("items");
         final int size = call.getInt("size", 320);
         final int quality = call.getInt("quality", 82);
@@ -220,7 +242,17 @@ public class GalleryPlugin extends Plugin {
 
     /** One photo at screen size for the full-screen viewer. */
     @PluginMethod
-    public void display(PluginCall call) {
+    public void display(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                displayNow(call);
+            } catch (Throwable t) {
+                call.reject("display failed: " + t);
+            }
+        });
+    }
+
+    private void displayNow(PluginCall call) {
         Long id = call.getLong("id");
         Long mod = call.getLong("mod", 0L);
         int size = call.getInt("size", 2048);

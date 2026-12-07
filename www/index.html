@@ -114,7 +114,7 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 (function(){
 'use strict';
 var BUILD='__BUILD__';
-var VERSION='0.1.'+(BUILD==='__BUILD__'?'dev':BUILD);
+var VERSION='0.1.'+(/^[0-9]+$/.test(BUILD)?BUILD:'dev');
 var MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],DAY=['SUN','MON','TUE','WED','THU','FRI','SAT'];
 var $=function(i){return document.getElementById(i);};
 var appEl=$('app'),main=$('main'),top_=$('top'),foot=$('foot'),side=$('side'),col_=$('col'),viewer=$('viewer'),tools=$('tools'),dim=$('dim');
@@ -151,7 +151,11 @@ function mockGallery(){
 }
 var G=NATIVE?CAP.registerPlugin('Gallery'):mockGallery();
 function src(p){return NATIVE?CAP.convertFileSrc(p):p;}
-function call(name,arg){return G[name](arg).catch(function(e){lg('ERR','Gallery.'+name+': '+(e&&e.message?e.message:e));throw e;});}
+function call(name,arg){
+ var t0=Date.now(),slow=setTimeout(function(){lg('WARN','Gallery.'+name+' still waiting after 8s');},8000);
+ var p;try{p=Promise.resolve(G[name](arg));}catch(e){clearTimeout(slow);lg('ERR','Gallery.'+name+' threw: '+(e&&e.message?e.message:e));return Promise.reject(e);}
+ return p.then(function(r){clearTimeout(slow);if(name==='list'||name==='status'||name==='requestAccess')lg('INFO','Gallery.'+name+' ok in '+(Date.now()-t0)+'ms');return r;},function(e){clearTimeout(slow);lg('ERR','Gallery.'+name+': '+(e&&e.message?e.message:e));throw e;});
+}
 
 /* ---------- haptics: one vocabulary, as in POD 042 ---------- */
 var VOC={nav:[7],press:[9],select:[6],hold:[20],tick:[4],soft:[5],nope:[12,45,12],confirm:[14,40,14],restore:[10,35,10],done:[18,50,22]};
@@ -163,7 +167,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-act]
 
 /* ---------- state and data ---------- */
 var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',tseg:'log'};
-var photos=[],folders={},THUMB={},DISP={},req={},want={},busy=0,io=null,foldersCache=null;
+var GRIDS={},gio=null;var photos=[],folders={},THUMB={},DISP={},req={},want={},busy=0,io=null,foldersCache=null;
 function foldersList(){return Object.keys(folders).map(function(k){return folders[k];}).sort(function(a,b){return b.count-a.count;});}
 function loadPhotos(quiet){
  if(!quiet){S.loading=true;renderAll(false);}
@@ -217,18 +221,18 @@ function foldersHTML(){
  return h+'<button class="dashbtn" data-act="opentools">TOOLS · PROBLEM LOG · HAPTICS</button><div class="note" style="text-align:center;margin-top:10px">QUICK FOLDERS, FILTERS AND COLOUR GROUPS COME IN THE NEXT BUILDS</div>';
 }
 function gateHTML(){
- if(S.loading)return '<div class="gate"><h2>READING YOUR PHOTOS</h2><div class="note">THIS TAKES A MOMENT THE FIRST TIME.</div></div>';
+ if(S.loading)return '<div class="gate"><h2>READING YOUR PHOTOS</h2><div class="note">THIS TAKES A MOMENT THE FIRST TIME.</div><button class="dashbtn" data-act="opentools">OPEN THE PROBLEM LOG</button></div>';
  if(S.error)return '<div class="gate"><h2>SOMETHING WENT WRONG</h2><div class="note">'+esc(S.error)+'</div><button class="big" data-act="retry">TRY AGAIN</button><button class="dashbtn" data-act="opentools">OPEN THE PROBLEM LOG</button></div>';
- if(S.access==='no')return '<div class="gate"><h2>ALLOW ACCESS TO PHOTOS</h2><div class="note">THE GALLERY NEEDS TO READ THE PHOTOS ON THIS PHONE. IT NEVER USES THE INTERNET. WHEN ANDROID ASKS, CHOOSE ALLOW.</div><button class="big" data-act="grant">ALLOW ACCESS</button><div class="note" style="margin-top:14px">IF IT DOESN’T ASK AGAIN: ANDROID SETTINGS → APPS → POD GALLERY → PERMISSIONS → PHOTOS AND VIDEOS → ALLOW.</div></div>';
- return '<div class="gate"><h2>STARTING</h2></div>';
+ if(S.access==='no')return '<div class="gate"><h2>ALLOW ACCESS TO PHOTOS</h2><div class="note">THE GALLERY NEEDS TO READ THE PHOTOS ON THIS PHONE. IT NEVER USES THE INTERNET. WHEN ANDROID ASKS, CHOOSE ALLOW.</div><button class="big" data-act="grant">ALLOW ACCESS</button><button class="dashbtn" data-act="opentools">OPEN THE PROBLEM LOG</button><div class="note" style="margin-top:14px">IF IT DOESN’T ASK AGAIN: ANDROID SETTINGS → APPS → POD GALLERY → PERMISSIONS → PHOTOS AND VIDEOS → ALLOW.</div></div>';
+ return '<div class="gate"><h2>STARTING</h2><div class="note">TALKING TO ANDROID…</div><button class="dashbtn" data-act="opentools">OPEN THE PROBLEM LOG</button></div>';
 }
 function timelineHTML(){
  var list=visible();
  if(!list.length)return '<div class="note" style="padding:30px 0;text-align:center">NO PHOTOS HERE</div>';
  var seenM={},ms=0;list.forEach(function(p){var k=monKey(p.t);if(!seenM[k]){seenM[k]=1;ms++;}});
  var gw=Math.max(200,main.clientWidth-20-(ms>1?30:20)),c=cols(),tile=(gw-(c-1)*4)/c;
- var out='',cur='',mons={},run=[];
- function flush(){if(!run.length)return;var rows=Math.ceil(run.length/c);out+='<div class="grid" style="height:'+(rows*tile+(rows-1)*4).toFixed(1)+'px">'+run.map(function(p){return '<button class="tile" data-id="'+p.id+'" aria-label="Photo"></button>';}).join('')+'</div>';run=[];}
+ var out='',cur='',mons={},run=[],gi=0;GRIDS={};
+ function flush(){if(!run.length)return;var rows=Math.ceil(run.length/c);GRIDS[gi]=run;out+='<div class="grid" data-g="'+gi+'" style="height:'+(rows*tile+(rows-1)*4).toFixed(1)+'px"></div>';gi++;run=[];}
  list.forEach(function(p){var k=dayKey(p.t);if(k!==cur){flush();cur=k;var mk=monKey(p.t),first=!mons[mk];mons[mk]=1;out+='<div class="dh"'+(first?' data-month="'+mk+'"':'')+' data-day="'+k+'"><span>'+dayLabel(p.t)+'</span><span class="dn"></span></div>';}run.push(p);});
  flush();
  return out;
@@ -253,6 +257,9 @@ function renderSide(){
  side.innerHTML=h;
 }
 function renderAll(keep){
+ try{renderAll2(keep);}catch(e){lg('ERR','render: '+(e&&e.message?e.message:e));try{main.innerHTML='<div class="gate"><h2>SOMETHING WENT WRONG</h2><div class="note">'+esc((e&&e.message)||'draw failed')+'</div><button class="dashbtn" data-act="opentools">OPEN THE PROBLEM LOG</button></div>';}catch(x){}}
+}
+function renderAll2(keep){
  renderTop();renderFoot();renderSide();
  var sc=main.scrollTop;
  if(S.access!=='yes'||S.loading||S.error){main.innerHTML=gateHTML();main.className='';placeScrub();return;}
@@ -276,10 +283,13 @@ function pump(){
  }).catch(function(){ids.forEach(function(k){delete req[k];delete want[k];});}).then(function(){busy--;pump();});
  pump();
 }
+function fillGrid(g){if(g.firstChild)return;var run=GRIDS[g.getAttribute('data-g')]||[],h='';for(var i=0;i<run.length;i++)h+='<button class="tile" data-id="'+run[i].id+'" aria-label="Photo"></button>';g.innerHTML=h;var ts=g.children;for(var j=0;j<ts.length;j++){var id=ts[j].getAttribute('data-id');if(THUMB[id])ts[j].style.backgroundImage='url("'+THUMB[id]+'")';io.observe(ts[j]);}}
+function emptyGrid(g){if(!g.firstChild)return;var ts=g.children;for(var j=0;j<ts.length;j++){io.unobserve(ts[j]);delete want[ts[j].getAttribute('data-id')];}g.innerHTML='';}
 function observeTiles(){
- if(io)io.disconnect();
+ if(io)io.disconnect();if(gio)gio.disconnect();
  io=new IntersectionObserver(function(es){es.forEach(function(e){var id=e.target.getAttribute('data-id');if(e.isIntersecting){if(THUMB[id])applyThumb(id);else want[id]=1;}else delete want[id];});pump();},{root:main,rootMargin:'500px 0px'});
- var ts=main.querySelectorAll('.tile');for(var i=0;i<ts.length;i++)io.observe(ts[i]);
+ gio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)fillGrid(e.target);else emptyGrid(e.target);});},{root:main,rootMargin:'1400px 0px'});
+ var gs=main.querySelectorAll('.grid');for(var i=0;i<gs.length;i++)gio.observe(gs[i]);
 }
 
 /* ---------- full-screen viewer ---------- */
@@ -420,7 +430,7 @@ function layout(){
 }
 var rt=null;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(layout,120);});
 try{
- var AP=CAP&&CAP.Plugins&&CAP.Plugins.App;
+ var AP=NATIVE?CAP.registerPlugin('App'):null;
  if(AP){
   AP.addListener('backButton',function(){
    if(tools.classList.contains('open'))closeTools();
