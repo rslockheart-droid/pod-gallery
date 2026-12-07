@@ -649,7 +649,9 @@ public class GalleryPlugin extends Plugin {
     }
 
     private JSArray readColour(long id) {
-        int code = -1;
+        // Shares in percent of: neutral, reds and oranges, yellows and gold, greens, blues, purples and pinks.
+        int[] sh = new int[6];
+        boolean ok = false;
         try {
             Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);
             ImageDecoder.Source src = ImageDecoder.createSource(getContext().getContentResolver(), uri);
@@ -667,44 +669,41 @@ public class GalleryPlugin extends Plugin {
             int[] px = new int[w * h];
             bmp.getPixels(px, 0, w, 0, 0, w, h);
             bmp.recycle();
-            double[] wt = new double[8];
-            double sumV = 0;
-            int chroma = 0;
+            int[] cnt = new int[6];
             float[] hsv = new float[3];
             for (int p : px) {
                 android.graphics.Color.colorToHSV(p, hsv);
-                sumV += hsv[2];
-                if (hsv[1] >= 0.2f && hsv[2] >= 0.2f) {
-                    chroma++;
+                int f;
+                if (hsv[1] < 0.2f || hsv[2] < 0.2f) f = 0;
+                else {
                     float hu = hsv[0];
-                    int f;
-                    if (hu < 15 || hu >= 345) f = 0;
-                    else if (hu < 45) f = hsv[2] < 0.55f ? 7 : 1;
+                    if (hu < 45 || hu >= 345) f = 1;
                     else if (hu < 70) f = 2;
                     else if (hu < 170) f = 3;
                     else if (hu < 260) f = 4;
-                    else if (hu < 300) f = 5;
-                    else f = 6;
-                    wt[f == 7 ? 7 : f] += hsv[1] * hsv[2];
+                    else f = 5;
                 }
+                cnt[f]++;
             }
             int n = px.length;
             if (n > 0) {
-                if (chroma >= n * 0.25) {
-                    int best = 0;
-                    for (int i = 1; i < 8; i++) if (wt[i] > wt[best]) best = i;
-                    code = best;
-                } else {
-                    double mv = sumV / n;
-                    code = mv < 0.25 ? 8 : mv > 0.75 ? 10 : 9;
+                int total = 0;
+                for (int i = 0; i < 6; i++) {
+                    sh[i] = Math.round(cnt[i] * 100f / n);
+                    total += sh[i];
                 }
+                // make the shares add up to 100
+                int big = 0;
+                for (int i = 1; i < 6; i++) if (sh[i] > sh[big]) big = i;
+                sh[big] += 100 - total;
+                ok = true;
             }
         } catch (Throwable t) {
-            code = -1;
+            ok = false;
         }
         JSArray row = new JSArray();
         row.put(id);
-        row.put(code);
+        for (int i = 0; i < 6; i++) row.put(ok ? sh[i] : -1);
         return row;
     }
 }
