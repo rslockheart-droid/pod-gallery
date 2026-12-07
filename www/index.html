@@ -11,10 +11,13 @@ html,body{margin:0;height:100%;background:var(--bg);font-family:var(--fg);color:
 button{font-family:inherit;color:inherit;cursor:pointer}
 input,textarea{font-family:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#app{position:fixed;inset:0;display:flex;overflow:hidden;background-color:var(--bg);background-image:linear-gradient(rgba(63,59,44,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(63,59,44,.045) 1px,transparent 1px);background-size:56px 56px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#app{position:fixed;inset:0;display:flex;overflow:hidden;background-color:var(--bg);background-image:repeating-linear-gradient(0deg,rgba(63,59,44,.035) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(63,59,44,.035) 0 1px,transparent 1px 4px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #app.wide{--cols:5}
+#bg{position:absolute;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center}
+#side,#col{z-index:1}
 #side{display:none;flex:none;width:232px;border-right:1px solid var(--ln);background:var(--pn);padding:22px 12px 12px;flex-direction:column;overflow:auto}
 #app.wide #side{display:flex}
+#side{position:relative}
 #col{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 #top{flex:none}
 #main{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 20px 10px;position:relative;overscroll-behavior:contain}
@@ -95,6 +98,7 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 </head>
 <body>
 <div id="app">
+ <div id="bg"></div>
  <div id="side"></div>
  <div id="col">
   <div id="top"></div>
@@ -120,6 +124,21 @@ var $=function(i){return document.getElementById(i);};
 var appEl=$('app'),main=$('main'),top_=$('top'),foot=$('foot'),side=$('side'),col_=$('col'),viewer=$('viewer'),tools=$('tools'),dim=$('dim');
 function pad(n){return n<10?'0'+n:''+n;}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
+
+/* ---------- background: triangle mesh, fading in a diagonal band ---------- */
+(function(){
+ try{
+  var W=260,H=460,s=34,h=s*Math.sqrt(3)/2,seed=21;
+  function r(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;}
+  var o='';
+  for(var rw=-1;rw<H/h+1;rw++)for(var c=-1;c<W/s+2;c++){
+   var x=c*s+(rw%2?s/2:0),y=rw*h,t=Math.max(0,1-Math.abs((x/W+y/H)-1)*1.6);
+   [[x+s,y],[x+s/2,y+h],[x-s/2,y+h]].forEach(function(p){if(r()<t*.85)o+='<line x1="'+x.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'" stroke-opacity="'+(.06+t*.12).toFixed(3)+'"/>';});
+  }
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid slice" fill="none"><g stroke="#3F3B2C" stroke-width=".8">'+o+'</g></svg>';
+  $('bg').style.backgroundImage='url("data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'")';
+ }catch(e){}
+})();
 
 /* ---------- problem log (no photo names, no file paths of photos) ---------- */
 var LOG=[];try{LOG=JSON.parse(localStorage.getItem('podgal.log')||'[]')||[];}catch(e){LOG=[];}
