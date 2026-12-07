@@ -212,49 +212,48 @@ function pad(n){return n<10?'0'+n:''+n;}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
 
 /* ---------- backgrounds: the four line styles, chosen in Tools ---------- */
-var BGNAMES={A:'Sweeping lines',B:'Nodes and hexagons',C:'Triangle mesh',D:'Crossing lines',N:'Plain'};
-function bgInner(k){
- var W=260,H=460,INK='#3F3B2C',o='',i,seed;
- function mk(sd){var q=sd;return function(){q=(q*1664525+1013904223)%4294967296;return q/4294967296;};}
- if(k==='A'){
-  for(i=0;i<22;i++)o+='<line x1="0" y1="'+(150+i*5)+'" x2="'+(150+i*1.5)+'" y2="'+(H-40)+'"/>';
-  for(i=0;i<18;i++)o+='<line x1="'+(95+i*3.2)+'" y1="'+(20+i*.4)+'" x2="'+(120+i*9)+'" y2="'+(H-30-i*1.5)+'"/>';
-  for(i=0;i<12;i++){var kk=i*7;o+='<polyline fill="none" points="'+W+','+(110+kk)+' '+(W-70)+','+(150+kk*1.1)+' '+(W-150)+','+(250+kk*1.6)+'"/>';}
-  return '<g stroke="'+INK+'" stroke-opacity=".16" stroke-width=".8">'+o+'</g>';
- }
- if(k==='B'){
-  var r=mk(7),s2=30,h2=s2*Math.sqrt(3)/2,e='',d='';
-  for(var rw=0;rw<H/(s2*1.5)+2;rw++)for(var c=0;c<W/(h2*2)+2;c++){
-   var x=c*h2*2+(rw%2?h2:0),y=rw*s2*1.5,nb=[[x,y-s2],[x+h2,y-s2/2],[x+h2,y+s2/2],[x,y+s2],[x-h2,y+s2/2],[x-h2,y-s2/2]];
-   for(var n=0;n<6;n++){var a=nb[n],b=nb[(n+1)%6],pr=Math.pow(Math.max(0,x/W),1.6)*.9;
-    if(r()<pr){e+='<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'"/>';if(r()<.22)d+='<circle cx="'+a[0].toFixed(1)+'" cy="'+a[1].toFixed(1)+'" r="2"/>';}}}
-  for(i=0;i<7;i++){var yy=60+i*58+r()*20,x0=40+r()*90;e+='<line x1="'+x0+'" y1="'+yy+'" x2="'+W+'" y2="'+yy+'"/>';d+='<circle cx="'+x0+'" cy="'+yy+'" r="2.4"/>';}
-  return '<g stroke="'+INK+'" stroke-opacity=".14" stroke-width=".8">'+e+'</g><g fill="'+INK+'" fill-opacity=".3">'+d+'</g>';
- }
- if(k==='D'){
-  var r2=mk(5),dirs=[[1,0],[0,1],[1,1],[1,-1]];
-  for(i=0;i<70;i++){var x1=r2()*W,y1=r2()*H,dd=dirs[Math.floor(r2()*4)],L=40+r2()*170,nn=Math.hypot(dd[0],dd[1]),ex=Math.abs(x1/W-.5)*2,ey=Math.abs(y1/H-.5)*2,t=Math.max(ex,ey);
-   if(r2()<.25+t*.75)o+='<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+(x1+dd[0]/nn*L).toFixed(1)+'" y2="'+(y1+dd[1]/nn*L).toFixed(1)+'" stroke-opacity="'+(.07+t*.1).toFixed(3)+'"/>';}
-  return '<g stroke="'+INK+'" stroke-width=".8">'+o+'</g>';
- }
- if(k==='C'){
-  var r3=mk(21),s3=34,h3=s3*Math.sqrt(3)/2;
-  for(var rw2=-1;rw2<H/h3+1;rw2++)for(var c2=-1;c2<W/s3+2;c2++){
-   var xx=c2*s3+(rw2%2?s3/2:0),y2=rw2*h3,tt=Math.max(0,1-Math.abs((xx/W+y2/H)-1)*1.6);
-   [[xx+s3,y2],[xx+s3/2,y2+h3],[xx-s3/2,y2+h3]].forEach(function(p){if(r3()<tt*.85)o+='<line x1="'+xx.toFixed(1)+'" y1="'+y2.toFixed(1)+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'" stroke-opacity="'+(.06+tt*.12).toFixed(3)+'"/>';});}
-  return '<g stroke="'+INK+'" stroke-width=".8">'+o+'</g>';
- }
- return '';
-}
-var BGKEY='C';try{BGKEY=localStorage.getItem('podgal.bg')||'C';}catch(e){}
-function bgUrl(k){var inner=bgInner(k);if(!inner)return 'none';var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 460" preserveAspectRatio="xMidYMid slice" fill="none">'+inner+'</svg>';return 'url("data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'")';}
-function applyBg(k){
- try{BGKEY=BGNAMES[k]?k:'C';var inner=bgInner(BGKEY);
-  if(!inner){$('bg').style.backgroundImage='none';return;}
-  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 460" preserveAspectRatio="xMidYMid slice" fill="none">'+inner+'</svg>';
-  $('bg').style.backgroundImage='url("data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'")';
- }catch(e){}
-}
+/* SUITE SHARED: BACKGROUNDS (library version 3) */
+const BG_STYLES=[['A','Sweeping'],['B','Hexagons'],['C','Triangles'],['D','Crossing'],['E','Cubes'],['F','Ribbons'],['G','Waves'],['off','None']];
+function bgSvg(k){const W=260,H=460,INK='#3F3B2C';
+  const rng=sd=>{let q=sd;return()=>{q=(q*1664525+1013904223)%4294967296;return q/4294967296}};let g='';
+  if(k==='A'){let o='';for(let i=0;i<22;i++)o+=`<line x1="0" y1="${150+i*5}" x2="${150+i*1.5}" y2="${H-40}"/>`;
+    for(let i=0;i<18;i++)o+=`<line x1="${95+i*3.2}" y1="${20+i*.4}" x2="${120+i*9}" y2="${H-30-i*1.5}"/>`;
+    for(let i=0;i<12;i++){const q=i*7;o+=`<polyline fill="none" points="${W},${110+q} ${W-70},${150+q*1.1} ${W-150},${250+q*1.6}"/>`}
+    g=`<g stroke="${INK}" stroke-opacity=".10">${o}</g>`}
+  else if(k==='B'){const r=rng(7),s=30,h=s*Math.sqrt(3)/2;let e='',d='';
+    for(let rw=0;rw<H/(s*1.5)+2;rw++)for(let c=0;c<W/(h*2)+2;c++){const x=c*h*2+(rw%2?h:0),y=rw*s*1.5;const nb=[[x,y-s],[x+h,y-s/2],[x+h,y+s/2],[x,y+s],[x-h,y+s/2],[x-h,y-s/2]];
+      for(let q=0;q<6;q++){const a=nb[q],b=nb[(q+1)%6];const pr=Math.pow(Math.max(0,x/W),1.6)*.9;if(r()<pr){e+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;if(r()<.22)d+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="2"/>`}}}
+    for(let i=0;i<7;i++){const y=60+i*58+r()*20,x0=40+r()*90;e+=`<line x1="${x0}" y1="${y}" x2="${W}" y2="${y}"/>`;d+=`<circle cx="${x0}" cy="${y}" r="2.4"/>`}
+    g=`<g stroke="${INK}" stroke-opacity=".14">${e}</g><g fill="${INK}" fill-opacity=".3">${d}</g>`}
+  else if(k==='C'){const r=rng(21),s=34,h=s*Math.sqrt(3)/2;let o='';
+    for(let rw=-1;rw<H/h+1;rw++)for(let c=-1;c<W/s+2;c++){const x=c*s+(rw%2?s/2:0),y=rw*h;const t=Math.max(0,1-Math.abs((x/W+y/H)-1)*1.6);
+      [[x+s,y],[x+s/2,y+h],[x-s/2,y+h]].forEach(([x2,y2])=>{if(r()<t*.85)o+=`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-opacity="${(.06+t*.12).toFixed(3)}"/>`})}
+    g=`<g stroke="${INK}">${o}</g>`}
+  else if(k==='E'){const s=27,h=s*Math.sqrt(3)/2,seen={},f=n=>n.toFixed(1);let e='',y='';
+    const vx=(cx,cy,n)=>{const a=Math.PI/180*(60*n-90);return[cx+s*Math.cos(a),cy+s*Math.sin(a)]};
+    for(let rw=-1;rw<H/(s*1.5)+2;rw++)for(let c=-1;c<W/(h*2)+2;c++){const cx=c*h*2+(rw%2?h:0),cy=rw*s*1.5,t=.35+.65*Math.max(0,Math.min(1,cx/W*.6+(1-cy/H)*.4));
+      for(let n=0;n<6;n++){const a=vx(cx,cy,n),b=vx(cx,cy,(n+1)%6),k1=[f(a[0]),f(a[1]),f(b[0]),f(b[1])].join(),k2=[f(b[0]),f(b[1]),f(a[0]),f(a[1])].join();
+        if(!seen[k1]&&!seen[k2]){seen[k1]=1;e+=`<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke-opacity="${(.07+t*.09).toFixed(3)}"/>`}}
+      for(let n=0;n<6;n+=2){const p=vx(cx,cy,n);y+=`<line x1="${f(cx)}" y1="${f(cy)}" x2="${f(cx+(p[0]-cx)*.55)}" y2="${f(cy+(p[1]-cy)*.55)}" stroke-opacity="${(.08+t*.1).toFixed(3)}"/>`}}
+    g=`<g stroke="${INK}">${e}${y}</g>`}
+  else if(k==='F'){const f=n=>n.toFixed(1);let o='';
+    const bundle=(x0,y0,x1,y1,cx0,cy0,cx1,cy1,n,dx,dy,op)=>{for(let q=0;q<n;q++){const u=q/(n-1)-.5;o+=`<path fill="none" stroke-opacity="${op}" d="M${f(x0+dx*u*.3)} ${f(y0+dy*u*.3)} C${f(cx0+dx*u)} ${f(cy0+dy*u)} ${f(cx1-dx*u*.6)} ${f(cy1-dy*u*.6)} ${f(x1+dx*u*.15)} ${f(y1+dy*u*.15)}"/>`}};
+    bundle(-10,330,150,448,40,350,110,380,9,0,12,.15);bundle(-10,300,70,360,10,310,40,330,7,0,9,.12);bundle(262,-8,236,190,246,40,226,120,9,12,0,.15);
+    o+=`<path fill="none" stroke-opacity=".13" d="M-10 150 C80 170 150 110 262 20"/><path fill="none" stroke-opacity=".12" d="M40 -8 C60 60 130 90 170 40"/><path fill="none" stroke-opacity=".12" d="M130 468 C150 380 90 300 150 230 C190 190 240 200 262 150"/><path fill="none" stroke-opacity=".11" d="M262 330 C200 300 140 340 80 470"/>`;
+    g=`<g stroke="${INK}">${o}</g>`}
+  else if(k==='G'){const B=[[0,90,60,130,200,70,260,110],[0,160,70,200,190,140,260,180],[0,240,80,280,180,210,260,250],[0,320,90,350,170,290,260,330],[0,400,100,430,180,370,260,410]];let o='';
+    B.forEach((b,i)=>{const nx=B[i+1]||[0,500,100,520,180,470,260,500];
+      o+=`<path fill="${INK}" fill-opacity="${(.015+i*.012).toFixed(3)}" stroke="none" d="M${b[0]} ${b[1]} C${b[2]} ${b[3]} ${b[4]} ${b[5]} ${b[6]} ${b[7]} L260 ${nx[7]} C${nx[4]} ${nx[5]} ${nx[2]} ${nx[3]} 0 ${nx[1]} Z"/><path fill="none" stroke="${INK}" stroke-opacity="${(.09+i*.02).toFixed(3)}" d="M${b[0]} ${b[1]} C${b[2]} ${b[3]} ${b[4]} ${b[5]} ${b[6]} ${b[7]}"/>`});
+    g=o}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" fill="none"><style>*{vector-effect:non-scaling-stroke}</style><g stroke-width=".9">${g}</g></svg>`}
+var BGKEY='C';try{BGKEY=localStorage.getItem('podgal.bg')||'C';if(BGKEY==='N')BGKEY='off';}catch(e){}
+function bgOk(k){return BG_STYLES.some(function(b){return b[0]===k;});}
+function bgCross(){var W=260,H=460,INK='#3F3B2C',q=5,r=function(){q=(q*1664525+1013904223)%4294967296;return q/4294967296;},dirs=[[1,0],[0,1],[1,1],[1,-1]],o='';
+ for(var i=0;i<70;i++){var x1=r()*W,y1=r()*H,dd=dirs[Math.floor(r()*4)],L=40+r()*170,nn=Math.hypot(dd[0],dd[1]),t=Math.max(Math.abs(x1/W-.5)*2,Math.abs(y1/H-.5)*2);
+  if(r()<.25+t*.75)o+='<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+(x1+dd[0]/nn*L).toFixed(1)+'" y2="'+(y1+dd[1]/nn*L).toFixed(1)+'" stroke-opacity="'+(.07+t*.1).toFixed(3)+'"/>';}
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 460" preserveAspectRatio="xMidYMid slice" fill="none"><g stroke="'+INK+'" stroke-width=".8">'+o+'</g></svg>';}
+function bgUrl(k){if(k==='off')return 'none';if(k==='D')return 'url("data:image/svg+xml;utf8,'+encodeURIComponent(bgCross())+'")';return 'url("data:image/svg+xml;utf8,'+encodeURIComponent(bgSvg(k))+'")';}
+function applyBg(k){try{BGKEY=bgOk(k)?k:'C';$('bg').style.backgroundImage=bgUrl(BGKEY);}catch(e){}}
 applyBg(BGKEY);
 
 /* ---------- problem log (no photo names, no file paths of photos) ---------- */
@@ -820,7 +819,7 @@ function toolsHTML(){
  var h='<div class="shh"><h2>TOOLS</h2><button data-act="toolsclose">CLOSE</button></div><div class="chips" style="margin:12px 0 4px"><button class="chip'+(S.tseg==='log'?' on':'')+'" data-act="tseg" data-v="log">PROBLEM LOG</button><button class="chip'+(S.tseg==='hap'?' on':'')+'" data-act="tseg" data-v="hap">HAPTICS</button><button class="chip'+(S.tseg==='bg'?' on':'')+'" data-act="tseg" data-v="bg">BACKGROUND</button><button class="chip'+(S.tseg==='bin'?' on':'')+'" data-act="tseg" data-v="bin">BIN</button></div>';
  if(S.tseg==='bin'){h+=binHTML();
  }else if(S.tseg==='bg'){
-  h+='<div class="note" style="padding-top:10px">PICK THE LINES BEHIND THE GALLERY. SAVED AT ONCE.</div><div class="bgs">'+['A','B','C','D','N'].map(function(k){return '<button class="bgt'+(BGKEY===k?' on':'')+'" data-bg="'+k+'"><span class="bgp" style="background-image:'+bgUrl(k).replace(/"/g,'&quot;')+'"></span><span class="bgn">'+(k==='N'?'PLAIN':BGNAMES[k].toUpperCase())+'</span></button>';}).join('')+'</div>';
+  h+='<div class="note" style="padding-top:10px">PICK THE LINES BEHIND THE GALLERY. SAVED AT ONCE.</div><div class="bgs">'+BG_STYLES.map(function(b){var k=b[0];return '<button class="bgt'+(BGKEY===k?' on':'')+'" data-bg="'+k+'"><span class="bgp" style="background-image:'+bgUrl(k).replace(/"/g,'&quot;')+'"></span><span class="bgn">'+b[1].toUpperCase()+'</span></button>';}).join('')+'</div>';
  }else if(S.tseg==='log'){
   h+='<div class="note" style="padding-top:10px">THE GALLERY QUIETLY NOTES ERRORS AND WHICH BUTTONS YOU PRESSED, NEVER YOUR PHOTOS’ NAMES. NOTHING IS SENT ANYWHERE. IF SOMETHING GOES WRONG: ADD A NOTE, PRESS COPY LOG, AND PASTE IT TO CLAUDE.</div>';
   h+='<textarea id="logbox" readonly>'+esc(logText())+'</textarea>';
