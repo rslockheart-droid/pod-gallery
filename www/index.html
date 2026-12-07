@@ -37,6 +37,7 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 #app.wide .crumb{margin-top:0;font-size:12px}
 .sq{width:36px;height:36px;border:1px solid var(--ln);background:none;display:flex;align-items:center;justify-content:center;padding:0}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;padding-top:12px}.bgt{border:1px solid var(--ln);background:transparent;padding:5px;text-align:left}.bgt.on{border-color:var(--tx);box-shadow:inset 0 0 0 1px var(--tx)}.bgp{display:block;height:110px;background-color:#E8E3CF;background-size:cover;background-position:center;border:1px solid var(--ln)}.bgn{display:block;font-size:10px;letter-spacing:.1em;padding:6px 2px 2px}
 .chip{height:34px;padding:0 12px;border:1px solid var(--ln);background:transparent;font-size:12px;letter-spacing:.08em;white-space:nowrap}
 .chip.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .chip.sm{height:28px;font-size:11px;padding:0 10px}
@@ -93,7 +94,7 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 .vtop{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-size:12px;letter-spacing:.2em;transition:opacity .15s}
 .vtop button{border:1px solid #6d6a58;background:none;color:#E8E3CF;height:34px;padding:0 14px;font-size:11px;letter-spacing:.2em}
 #vstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative;overflow:hidden}
-#vimg{max-width:100%;max-height:100%;display:block;pointer-events:none}
+#vimg{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .vnav{position:absolute;top:50%;margin-top:-26px;width:44px;height:52px;border:1px solid #6d6a58;background:rgba(29,27,21,.6);color:#E8E3CF;font-size:24px;display:none;z-index:2}
 #viewer.wide .vnav{display:block}
 .vnav.p{left:14px}.vnav.n{right:14px}
@@ -205,6 +206,7 @@ function bgInner(k){
  return '';
 }
 var BGKEY='C';try{BGKEY=localStorage.getItem('podgal.bg')||'C';}catch(e){}
+function bgUrl(k){var inner=bgInner(k);if(!inner)return 'none';var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 460" preserveAspectRatio="xMidYMid slice" fill="none">'+inner+'</svg>';return 'url("data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'")';}
 function applyBg(k){
  try{BGKEY=BGNAMES[k]?k:'C';var inner=bgInner(BGKEY);
   if(!inner){$('bg').style.backgroundImage='none';return;}
@@ -598,7 +600,7 @@ document.addEventListener('keydown',function(e){if(!viewer.classList.contains('o
 function toolsHTML(){
  var h='<div class="shh"><h2>TOOLS</h2><button data-act="toolsclose">CLOSE</button></div><div class="chips" style="margin:12px 0 4px"><button class="chip'+(S.tseg==='log'?' on':'')+'" data-act="tseg" data-v="log">PROBLEM LOG</button><button class="chip'+(S.tseg==='hap'?' on':'')+'" data-act="tseg" data-v="hap">HAPTICS</button><button class="chip'+(S.tseg==='bg'?' on':'')+'" data-act="tseg" data-v="bg">BACKGROUND</button></div>';
  if(S.tseg==='bg'){
-  h+='<div class="note" style="padding-top:10px">PICK THE LINES BEHIND THE GALLERY. SAVED AT ONCE.</div><div class="chips">'+['A','B','C','D','N'].map(function(k){return '<button class="chip'+(BGKEY===k?' on':'')+'" data-bg="'+k+'">'+(k==='N'?'PLAIN':k+' · '+BGNAMES[k].toUpperCase())+'</button>';}).join('')+'</div>';
+  h+='<div class="note" style="padding-top:10px">PICK THE LINES BEHIND THE GALLERY. SAVED AT ONCE.</div><div class="bgs">'+['A','B','C','D','N'].map(function(k){return '<button class="bgt'+(BGKEY===k?' on':'')+'" data-bg="'+k+'"><span class="bgp" style="background-image:'+bgUrl(k).replace(/"/g,'&quot;')+'"></span><span class="bgn">'+(k==='N'?'PLAIN':BGNAMES[k].toUpperCase())+'</span></button>';}).join('')+'</div>';
  }else if(S.tseg==='log'){
   h+='<div class="note" style="padding-top:10px">THE GALLERY QUIETLY NOTES ERRORS AND WHICH BUTTONS YOU PRESSED, NEVER YOUR PHOTOS’ NAMES. NOTHING IS SENT ANYWHERE. IF SOMETHING GOES WRONG: ADD A NOTE, PRESS COPY LOG, AND PASTE IT TO CLAUDE.</div>';
   h+='<textarea id="logbox" readonly>'+esc(logText())+'</textarea>';
