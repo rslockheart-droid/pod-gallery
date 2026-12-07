@@ -29,6 +29,13 @@ public class MainActivity extends BridgeActivity {
             }
             return;
         }
+        if (requestCode == GalleryPlugin.TRASH_REQ) {
+            PluginHandle h = getBridge().getPlugin("Gallery");
+            if (h != null && h.getInstance() instanceof GalleryPlugin) {
+                ((GalleryPlugin) h.getInstance()).trashResult(resultCode);
+            }
+            return;
+        }
         super.onActivityResult(requestCode, resultCode, data);
     }
 }

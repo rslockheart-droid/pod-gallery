@@ -474,4 +474,104 @@ public class GalleryPlugin extends Plugin {
             }
         });
     }
+
+    // ---------- Android's own bin ----------
+    static final int TRASH_REQ = 7412;
+    private PluginCall trashCall;
+    private List<Uri> trashWait = new ArrayList<>();
+    private List<Long> trashWaitIds = new ArrayList<>();
+    private JSArray trashDone = new JSArray();
+    private boolean trashFlag = true;
+
+    /** Puts photos in (or takes them out of) Android's bin: {ids:[...], trash:true|false}. */
+    @PluginMethod
+    public void trash(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                trashNow(call);
+            } catch (Throwable t) {
+                call.reject("bin failed: " + t);
+            }
+        });
+    }
+
+    private boolean setTrashed(Uri uri, boolean on) {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.IS_TRASHED, on ? 1 : 0);
+            return getContext().getContentResolver().update(uri, v, null, null) > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void trashNow(PluginCall call) throws Exception {
+        if (Build.VERSION.SDK_INT < 30) {
+            call.reject("The bin needs Android 11 or newer");
+            return;
+        }
+        JSArray ids = call.getArray("ids");
+        boolean on = call.getBoolean("trash", true);
+        if (ids == null) {
+            call.reject("Bad request");
+            return;
+        }
+        if (trashCall != null) {
+            call.reject("Another request is still waiting for Android");
+            return;
+        }
+        Uri base = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        JSArray done = new JSArray();
+        List<Uri> wait = new ArrayList<>();
+        List<Long> waitIds = new ArrayList<>();
+        for (int i = 0; i < ids.length(); i++) {
+            long id = ids.getLong(i);
+            Uri u = ContentUris.withAppendedId(base, id);
+            if (setTrashed(u, on)) done.put(id);
+            else { wait.add(u); waitIds.add(id); }
+        }
+        if (wait.isEmpty()) {
+            JSObject r = new JSObject();
+            r.put("done", done);
+            call.resolve(r);
+            return;
+        }
+        PendingIntent pi = MediaStore.createTrashRequest(getContext().getContentResolver(), wait, on);
+        trashCall = call;
+        trashWait = wait;
+        trashWaitIds = waitIds;
+        trashDone = done;
+        trashFlag = on;
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startIntentSenderForResult(pi.getIntentSender(), TRASH_REQ, null, 0, 0, 0);
+            } catch (IntentSender.SendIntentException e) {
+                PluginCall c = trashCall;
+                trashCall = null;
+                if (c != null) c.reject("Could not ask Android: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Called by MainActivity when Android's bin permission screen closes. */
+    public void trashResult(final int resultCode) {
+        final PluginCall c = trashCall;
+        if (c == null) return;
+        trashCall = null;
+        calls.execute(() -> {
+            try {
+                JSArray done = trashDone;
+                if (resultCode == Activity.RESULT_OK) {
+                    // Android applied the change itself once the person agreed.
+                    for (int i = 0; i < trashWaitIds.size(); i++) done.put(trashWaitIds.get(i));
+                }
+                JSObject r = new JSObject();
+                r.put("done", done);
+                r.put("cancelled", resultCode != Activity.RESULT_OK);
+                c.resolve(r);
+            } catch (Throwable t) {
+                c.reject("bin failed: " + t);
+            }
+        });
+    }
 }
