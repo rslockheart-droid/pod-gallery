@@ -618,9 +618,11 @@ function renderTop(){
  if(ab)h+='<div class="activebar"><div class="chips">'+ab+'</div></div>';
  if(S.wide)h+='<div class="tabs">'+[['timeline','TIMELINE',0],['colours','COLOURS',0],['filter','FILTER',0]].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+(t[2]?' soon':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
  if(S.sel)h+='<div class="selbar"><button class="chip" data-act="selall">'+(selCount()>=visible().length?'NONE':'ALL')+'</button><button class="chip go" data-act="moveopen">MOVE</button><button class="chip del" data-act="seldel">DELETE</button><button class="chip" data-act="seldet">DETAILS</button></div>';
+ if(S.tab==='folders'&&fselIds().length){var anyQ=fselIds().some(function(id){var f=folders[id];return f&&QF.some(function(q){return qfRel(q)===f.path;});});
+  h+='<div class="selbar" style="grid-template-columns:repeat(3,1fr)"><button class="chip" data-act="fall">'+(fselIds().length>=foldersList().filter(function(f){return !HID[f.path];}).length?'NONE':'ALL')+'</button><button class="chip go" data-act="fhide">HIDE</button><button class="chip" data-act="funpin"'+(anyQ?'':' style="opacity:.4"')+'>UNPIN</button></div>';}
  top_.innerHTML=h;
 }
-function hintText(){return S.access!=='yes'?'':S.sel?'TAP PHOTOS TO ADD OR REMOVE · TAP A DATE FOR A DAY':S.tab==='folders'?'TAP A FOLDER TO OPEN IT':S.tab==='colours'?'TAP A GROUP TO OPEN IT':'TAP TO OPEN · HOLD A PHOTO TO SELECT';}
+function hintText(){return S.access!=='yes'?'':S.sel?'TAP PHOTOS TO ADD OR REMOVE · TAP A DATE FOR A DAY':S.tab==='folders'&&fselIds().length?'TAP FOLDERS TO ADD OR REMOVE · BACK TO CANCEL':S.tab==='folders'?'TAP A FOLDER TO OPEN IT':S.tab==='colours'?'TAP A GROUP TO OPEN IT':'TAP TO OPEN · HOLD A PHOTO TO SELECT';}
 function renderFoot(){
  if(S.wide){foot.innerHTML='<div class="hint">'+hintText()+'</div>';return;}
  foot.innerHTML='<div class="hint">'+hintText()+'</div><div class="bar">'+[['timeline','TIMELINE',0],['folders','FOLDERS',0],['colours','COLOURS',0],['filter','FILTER',0]].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+(t[2]?' soon':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
@@ -646,9 +648,6 @@ function foldersHTML(){
  h+='<button class="newqf" data-act="qfnewf">+ NEW QUICK FOLDER</button>';
  if(hid.length){h+='<button class="hidhd" data-act="hidtoggle">HIDDEN FOLDERS · '+hid.length+' <span>'+(S.hidOpen?'▾':'▸')+'</span></button>';
   if(S.hidOpen)hid.forEach(function(f){h+='<div class="hidrow"><div class="fi"><div class="nm">'+esc(f.name)+'</div><div class="sub">'+esc(f.path)+' · '+f.count+'</div></div><button class="fdel" data-act="unhide" data-v="'+esc(f.path)+'">UNHIDE</button></div>';});}
- var n=fselIds().length;
- if(n){var anyQ=fselIds().some(function(id){var f=folders[id];return f&&QF.some(function(q){return qfRel(q)===f.path;});});
-  h+='<div class="fbar"><span>'+n+' SELECTED</span><button data-act="fhide">HIDE</button>'+(anyQ?'<button data-act="funpin">UNPIN</button>':'')+'<button data-act="fnone">NONE</button></div>';}
  return h;
 }
 function gateHTML(){
@@ -934,8 +933,9 @@ document.addEventListener('click',function(e){
    call('removeDir',{rel:v}).then(function(r){if(r&&r.ok){if(qn){QF=QF.filter(function(q){return q!==qn;});saveQF();}S.empt=(S.empt||[]).filter(function(d){return d!==v;});lg('ACT','deleted empty folder');toast('FOLDER DELETED FROM THE PHONE');buzz('confirm');}else{toast('NOT DELETED · '+((r&&r.why)||'UNKNOWN').toUpperCase());buzz('nope');}renderAll(true);}).catch(function(e){toast('NOT DELETED · '+((e&&e.message)||'ERROR').toUpperCase());renderAll(true);});break;}
   case 'hidtoggle':S.hidOpen=!S.hidOpen;renderAll(true);break;
   case 'fnone':S.fsel={};renderAll(true);break;
+  case 'fall':{var vf=foldersList().filter(function(f){return !HID[f.path];});if(fselIds().length>=vf.length)S.fsel={};else vf.forEach(function(f){S.fsel[f.id]=1;});buzz('select');renderAll(true);break;}
   case 'fhide':{var ids=fselIds();ids.forEach(function(id){var f=folders[id];if(f)HID[f.path]=1;});saveHID();S.fsel={};if(S.scope!=='all'&&folders[S.scope]&&HID[folders[S.scope].path])S.scope='all';buzz('confirm');renderAll(true);showUndo(ids.length+' FOLDER'+(ids.length===1?'':'S')+' HIDDEN · SEE HIDDEN FOLDERS AT THE BOTTOM',function(){ids.forEach(function(id){var f=folders[id];if(f)delete HID[f.path];});saveHID();renderAll(true);});break;}
-  case 'funpin':{fselIds().forEach(function(id){var f=folders[id];if(!f)return;QF=QF.filter(function(q){return qfRel(q)!==f.path;});});saveQF();S.fsel={};renderAll(true);toast('UNPINNED · THE FOLDERS STAY');break;}
+  case 'funpin':{var uq=fselIds().some(function(id){var f=folders[id];return f&&QF.some(function(q){return qfRel(q)===f.path;});});if(!uq){toast('ONLY PINNED QUICK FOLDERS CAN BE UNPINNED');break;}fselIds().forEach(function(id){var f=folders[id];if(!f)return;QF=QF.filter(function(q){return qfRel(q)!==f.path;});});saveQF();S.fsel={};renderAll(true);toast('UNPINNED · THE FOLDERS STAY');break;}
   case 'unhide':delete HID[v];saveHID();buzz('restore');renderAll(true);break;
   case 'qfnewf':S.mv='newqf';tools.innerHTML=newqfHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;
   case 'qfmake':{var ni=$('qfname'),nn=qfClean(ni?ni.value:'');if(!nn){toast('NAME THE FOLDER FIRST');break;}if(QF.map(function(x){return x.toLowerCase();}).indexOf(nn.toLowerCase())<0){QF.push(nn);saveQF();}closeTools();renderAll(true);toast('PINNED · IT BECOMES A REAL FOLDER WHEN YOU MOVE PHOTOS IN');buzz('confirm');break;}
