@@ -128,6 +128,17 @@ main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
 .tile{transition:transform .1s ease}
 .tile:active{transform:scale(.96)}
 .tile.ld{animation:ghostStep .28s linear both}
+.tile.sel{box-shadow:inset 0 0 0 3px var(--ac)}
+.tile.sel::before{content:"";position:absolute;inset:0;background:rgba(201,160,143,.28)}
+.tile.sel::after{content:"";position:absolute;right:6px;top:6px;width:16px;height:16px;background:var(--tx);border:2px solid var(--bg)}
+.hd2{display:flex;justify-content:space-between;align-items:center}
+.selbar{display:flex;gap:10px;padding:0 20px 8px;align-items:center}
+.selbar .chip.go{background:var(--tx);color:var(--bg);flex:1}
+.qrow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.qrow .row{flex:1;margin:0}
+.qrow .un{border:1px solid var(--ln);background:transparent;font-size:10px;letter-spacing:.12em;padding:0 10px}
+#undo{position:absolute;left:12px;right:12px;bottom:96px;background:var(--tx);color:var(--bg);display:none;z-index:31;padding:6px 6px 6px 14px;font-size:12px;letter-spacing:.1em;align-items:center;justify-content:space-between}
+#undo.show{display:flex}#undo button{background:var(--bg);color:var(--tx);border:0;padding:10px 16px;font-size:12px;letter-spacing:.12em}
+.mvin{width:100%;height:44px;border:1px solid var(--ln);background:var(--bg);padding:0 12px;font:inherit;font-size:14px;letter-spacing:.06em;color:var(--tx);box-sizing:border-box;margin:8px 0}
 .chip,.dashbtn,.sq,.row,.big,.bar button,.tabs button{transition:background-color .25s ease,color .25s ease,transform .12s ease}
 .chip:active,.dashbtn:active,.sq:active,.row:active,.bar button:active,.tabs button:active{background:var(--tx);color:var(--bg)}
 .big:active{transform:scale(.98)}
@@ -150,6 +161,7 @@ main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
   <div id="main"></div>
   <div id="foot"></div>
   <div id="toast"></div>
+  <div id="undo"><span id="undot"></span><button data-act="undo">UNDO</button></div>
  </div>
  <div id="dim" data-act="toolsclose"></div>
  <div id="tools"></div>
@@ -242,6 +254,7 @@ function mockGallery(){
   list:function(){var cnt={};items.forEach(function(a){cnt[a[2]]=(cnt[a[2]]||0)+1;});return Promise.resolve({items:items,folders:fo.map(function(f){return {id:f[0],name:f[1],path:f[2],count:cnt[f[0]]||0};})});},
   thumbs:function(o){var p={};o.items.forEach(function(it){p[it.id]=draw(it.id,160,107);});return new Promise(function(ok){setTimeout(function(){ok({paths:p});},40);});},
   display:function(o){return Promise.resolve({path:draw(o.id,900,600)});},
+  moveTo:function(o){var od={};o.ids.forEach(function(i){od[i]='DCIM/Camera/';});return Promise.resolve({moved:o.ids,olds:od});},
   exif:function(o){var lensL=['','24-70mm f/2.8','50mm f/1.8','70-200mm f/4'],cam=['Sony ILCE-7M3','Pixel Fold','Canon EOS R6'],isos=[100,200,400,800,1600,3200],fs=[180,280,400,560,800],exps=[1000,2000,4000,8000,16667,33333,125000,500000],fl=[240,500,850,1700,2000];return Promise.resolve({rows:o.items.map(function(it){var q=rng(it.id*7);return [it.id,'',cam[Math.floor(q()*3)],lensL[Math.floor(q()*4)],isos[Math.floor(q()*6)],fs[Math.floor(q()*5)],exps[Math.floor(q()*8)],fl[Math.floor(q()*5)],0];})});}
  };
 }
@@ -265,7 +278,7 @@ var ACT_H={flt:'select',grp:'select',fltclear:'soft',tab:'nav',openfolder:'press
 document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');lg('ACT',a+(b.getAttribute('data-v')&&a!=='openfolder'&&a!=='sidefolder'?' '+b.getAttribute('data-v'):''));if(ACT_H[a]&&!(a==='cols'&&Date.now()-holdAt<700))buzz(ACT_H[a]);},true);
 
 /* ---------- state and data ---------- */
-var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',tseg:'log',group:'date',flt:{},idx:null};
+var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,tseg:'log',group:'date',flt:{},idx:null};
 var GRIDS={},gio=null;var photos=[],folders={},THUMB={},DISP={},req={},want={},busy=0,io=null,foldersCache=null;
 function foldersList(){return Object.keys(folders).map(function(k){return folders[k];}).sort(function(a,b){return b.count-a.count;});}
 function loadPhotos(quiet){
@@ -285,6 +298,49 @@ function loadPhotos(quiet){
 function boot(){
  metaLoad().then(function(){if(photos.length)startIndex();});
  call('status').then(function(r){S.access=r.granted?'yes':'no';if(r.granted)loadPhotos();else renderAll(false);}).catch(function(){S.access='no';renderAll(false);});
+}
+
+
+/* ---------- selecting photos and quick folders ---------- */
+var SEL={},QF=[];try{QF=JSON.parse(localStorage.getItem('podgal.qf')||'[]');if(!Array.isArray(QF))QF=[];}catch(e){QF=[];}
+function saveQF(){try{localStorage.setItem('podgal.qf',JSON.stringify(QF));}catch(e){}}
+function qfRel(n){return 'Pictures/'+n+'/';}
+function qfClean(n){return (n||'').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,30);}
+function qfFolder(n){var r=qfRel(n);for(var k in folders)if(folders[k].path===r)return folders[k];return null;}
+function selCount(){return Object.keys(SEL).length;}
+function selIds(){return Object.keys(SEL).map(Number);}
+function markTile(id){var els=main.querySelectorAll('.tile[data-id="'+id+'"]');for(var i=0;i<els.length;i++)els[i].classList.toggle('sel',!!SEL[id]);}
+function selChanged(){if(!selCount())S.sel=false;renderTop();renderFoot();var hn=foot.querySelector('.hint');if(hn)hn.textContent=hintText();}
+function selStart(id){S.sel=true;SEL[id]=1;markTile(id);selChanged();}
+function selToggle(id){if(SEL[id])delete SEL[id];else SEL[id]=1;markTile(id);selChanged();}
+function selClear(){var ids=Object.keys(SEL);SEL={};S.sel=false;ids.forEach(markTile);selChanged();}
+function selDay(key){var l=visible(),dm=S.group==='date',all=true,run=l.filter(function(p){return (dm?dayKey(p.t):(facetOf(p,S.group)||'NO DETAILS'))===key;});run.forEach(function(p){if(!SEL[p.id])all=false;});run.forEach(function(p){if(all)delete SEL[p.id];else SEL[p.id]=1;});main.querySelectorAll('.tile.sel,.tile').forEach(function(t){t.classList.toggle('sel',!!SEL[t.getAttribute('data-id')]);});S.sel=selCount()>0;selChanged();}
+function moveHTML(){
+ var n=selCount(),h='<div class="hd2"><h2 style="margin:0;font-size:15px;letter-spacing:.2em">MOVE '+n+' PHOTO'+(n===1?'':'S')+' TO</h2><button class="chip" data-act="toolsclose">CANCEL</button></div>';
+ h+='<div class="note" style="padding:10px 0">THE FILES ARE REALLY MOVED INTO THE FOLDER. ANDROID ASKS ONCE TO ALLOW IT. YOU HAVE 10 SECONDS TO UNDO.</div>';
+ QF.forEach(function(q){var f=qfFolder(q);h+='<button class="row" data-act="moveto" data-v="'+esc(q)+'"><div><div class="nm">'+esc(q)+'</div><div class="sub">'+esc(qfRel(q))+'</div></div><div class="ct">'+(f?f.count:0)+'</div></button>';});
+ h+='<div class="lbl" style="margin-top:14px">NEW FOLDER</div><input id="mvname" class="mvin" maxlength="30" placeholder="Folder name" autocomplete="off"><button class="big" data-act="movenew">CREATE FOLDER AND MOVE</button>';
+ return h;
+}
+function showUndo(text,fn){var u=$('undo');$('undot').textContent=text;u.classList.add('show');showUndo.fn=fn;clearTimeout(showUndo.tm);showUndo.tm=setTimeout(function(){u.classList.remove('show');showUndo.fn=null;},10000);}
+function hideUndo(){clearTimeout(showUndo.tm);$('undo').classList.remove('show');showUndo.fn=null;}
+function doMove(name){
+ var ids=selIds();name=qfClean(name);if(!ids.length||!name){toast('NAME THE FOLDER FIRST');return;}
+ if(QF.map(function(x){return x.toLowerCase();}).indexOf(name.toLowerCase())<0){QF.push(name);saveQF();}
+ else name=QF[QF.map(function(x){return x.toLowerCase();}).indexOf(name.toLowerCase())];
+ S.mv=false;closeTools();lg('ACT','move '+ids.length+' photos to a quick folder');toast('MOVING '+ids.length+'…');
+ call('moveTo',{ids:ids,rel:qfRel(name)}).then(function(r){
+  var moved=r.moved||[],olds=r.olds||{};
+  if(!moved.length){toast(r.cancelled?'NOT MOVED · ANDROID WAS NOT ALLOWED':'NOTHING MOVED');buzz('nope');return;}
+  buzz('confirm');SEL={};S.sel=false;
+  loadPhotos(true).then(function(){renderAll(true);});
+  showUndo('MOVED '+moved.length+' TO '+name.toUpperCase(),function(){undoMove(moved,olds);});
+ }).catch(function(e){lg('ERR','move: '+(e&&e.message?e.message:e));toast('COULD NOT MOVE · SEE THE PROBLEM LOG');buzz('nope');});
+}
+function undoMove(moved,olds){
+ var g={};moved.forEach(function(id){var o=olds[id];if(o){(g[o]||(g[o]=[])).push(id);}});
+ var keys=Object.keys(g),i=0;
+ (function nx(){if(i>=keys.length){loadPhotos(true).then(function(){renderAll(true);toast('MOVED BACK');buzz('restore');});return;}var k=keys[i++];call('moveTo',{ids:g[k],rel:k}).then(nx).catch(function(e){lg('ERR','undo: '+(e&&e.message?e.message:e));toast('COULD NOT UNDO');});})();
 }
 
 /* ---------- helpers ---------- */
@@ -405,6 +461,7 @@ function go(fn,dir){
 var ICON='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#3F3B2C" stroke-width="1.2" aria-hidden="true"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg>';
 function crumb(){
  if(S.access!=='yes')return 'POD GALLERY MODULE';
+ if(S.sel)return selCount()+' SELECTED';
  if(S.tab==='folders')return foldersList().length+' FOLDERS';
  return (S.scope==='all'?'ALL PHOTOS':(folders[S.scope]?folders[S.scope].name.toUpperCase():'FOLDER'))+' · '+visible().length;
 }
@@ -415,17 +472,22 @@ function renderTop(){
  if(S.tab==='timeline'&&S.group!=='date')ab+='<button class="chip sm on" data-act="grp" data-v="date">BY '+esc(FBYK[S.group].t)+' ×</button>';
  if(ab)h+='<div class="activebar"><div class="chips">'+ab+'</div></div>';
  if(S.wide)h+='<div class="tabs">'+[['timeline','TIMELINE',0],['colours','COLOURS',1],['filter','FILTER',0]].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+(t[2]?' soon':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
+ if(S.sel)h+='<div class="selbar"><button class="chip" data-act="selcancel">CANCEL</button><button class="chip go" data-act="moveopen">MOVE '+selCount()+' TO…</button></div>';
  top_.innerHTML=h;
 }
-function hintText(){return S.access!=='yes'?'':S.tab==='folders'?'TAP A FOLDER TO OPEN IT':S.tab==='filter'?'TAP DETAILS TO FILTER · GROUP BY ANY OF THEM':'TAP A PHOTO TO OPEN · DRAG THE RIGHT EDGE FOR MONTHS';}
+function hintText(){return S.access!=='yes'?'':S.sel?'TAP PHOTOS TO ADD OR REMOVE · TAP A DATE FOR THE WHOLE DAY':S.tab==='folders'?'TAP A FOLDER TO OPEN IT':S.tab==='filter'?'TAP DETAILS TO FILTER · GROUP BY ANY OF THEM':'TAP A PHOTO TO OPEN · DRAG THE RIGHT EDGE FOR MONTHS';}
 function renderFoot(){
  if(S.wide){foot.innerHTML='<div class="hint">'+hintText()+'</div>';return;}
  foot.innerHTML='<div class="hint">'+hintText()+'</div><div class="bar">'+[['timeline','TIMELINE',0],['folders','FOLDERS',0],['colours','COLOURS',1],['filter','FILTER',0]].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+(t[2]?' soon':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
 }
 function folderRow(f,on){return '<button class="row'+(on?' on':'')+'" data-act="openfolder" data-v="'+esc(f.id)+'"><div><div class="nm">'+esc(f.name)+'</div><div class="sub">'+esc(f.path)+'</div></div><div class="ct">'+f.count+'</div></button>';}
 function foldersHTML(){
- var h='<div style="padding-top:2px">'+foldersList().map(function(f){return folderRow(f,false);}).join('')+'</div>';
- return h+'<button class="dashbtn" data-act="opentools">TOOLS · PROBLEM LOG · HAPTICS</button><div class="note" style="text-align:center;margin-top:10px">QUICK FOLDERS, FILTERS AND COLOUR GROUPS COME IN THE NEXT BUILDS</div>';
+ var qrels={};QF.forEach(function(q){qrels[qfRel(q)]=1;});
+ var h='<div class="lbl" style="margin-top:2px">QUICK FOLDERS</div>';
+ if(!QF.length)h+='<div class="note" style="padding:6px 0 12px">NONE YET. HOLD A PHOTO TO SELECT, THEN CHOOSE MOVE TO CREATE ONE.</div>';
+ QF.forEach(function(q){var f=qfFolder(q);h+='<div class="qrow">'+(f?folderRow({id:f.id,name:q,path:f.path,count:f.count},false):'<div class="row" style="opacity:.6"><div><div class="nm">'+esc(q)+'</div><div class="sub">'+esc(qfRel(q))+' · EMPTY</div></div><div class="ct">0</div></div>')+'<button class="un" data-act="qfun" data-v="'+esc(q)+'">UNPIN</button></div>';});
+ h+='<div class="lbl" style="margin-top:14px">ALL FOLDERS</div><div>'+foldersList().filter(function(f){return !qrels[f.path];}).map(function(f){return folderRow(f,false);}).join('')+'</div>';
+ return h+'<button class="dashbtn" data-act="opentools">TOOLS · PROBLEM LOG · HAPTICS</button><div class="note" style="text-align:center;margin-top:10px">COLOUR GROUPS COME IN A LATER BUILD</div>';
 }
 function gateHTML(){
  if(S.loading)return '<div class="gate"><h2>READING YOUR PHOTOS</h2><div class="note">THIS TAKES A MOMENT THE FIRST TIME.</div><button class="dashbtn" data-act="opentools">OPEN THE PROBLEM LOG</button></div>';
@@ -478,7 +540,8 @@ function placeScrub(){
 function renderSide(){
  if(!S.wide){side.innerHTML='';return;}
  var h='<h1 class="ttl" style="font-size:20px;margin:0 0 14px 2px">GALLERY</h1><button class="row'+(S.scope==='all'?' on':'')+'" style="min-height:44px" data-act="sidefolder" data-v="all"><span class="nm" style="font-size:14px">All photos</span><span class="ct" style="font-size:12px">'+photos.length+'</span></button>';
- h+=foldersList().map(function(f){return '<button class="row'+(S.scope===f.id?' on':'')+'" style="min-height:44px" data-act="sidefolder" data-v="'+esc(f.id)+'"><span class="nm" style="font-size:14px">'+esc(f.name)+'</span><span class="ct" style="font-size:12px">'+f.count+'</span></button>';}).join('');
+ var qr={};QF.forEach(function(q){qr[qfRel(q)]=1;var f=qfFolder(q);h+=f?'<button class="row'+(S.scope===f.id?' on':'')+'" style="min-height:44px" data-act="sidefolder" data-v="'+esc(f.id)+'"><span class="nm" style="font-size:14px">'+esc(q)+'</span><span class="ct" style="font-size:12px">'+f.count+'</span></button>':'<div class="row" style="min-height:44px;opacity:.6"><span class="nm" style="font-size:14px">'+esc(q)+'</span><span class="ct" style="font-size:12px">0</span></div>';});
+ h+=foldersList().filter(function(f){return !qr[f.path];}).map(function(f){return '<button class="row'+(S.scope===f.id?' on':'')+'" style="min-height:44px" data-act="sidefolder" data-v="'+esc(f.id)+'"><span class="nm" style="font-size:14px">'+esc(f.name)+'</span><span class="ct" style="font-size:12px">'+f.count+'</span></button>';}).join('');
  h+='<button class="dashbtn" data-act="opentools" style="height:42px;font-size:11px">TOOLS</button>';
  side.innerHTML=h;
 }
@@ -510,7 +573,7 @@ function pump(){
  }).catch(function(){ids.forEach(function(k){delete req[k];delete want[k];});}).then(function(){busy--;pump();});
  pump();
 }
-function fillGrid(g){if(g.firstChild)return;var run=GRIDS[g.getAttribute('data-g')]||[],h='';for(var i=0;i<run.length;i++)h+='<button class="tile" data-id="'+run[i].id+'" aria-label="Photo"></button>';g.innerHTML=h;var ts=g.children;for(var j=0;j<ts.length;j++){var id=ts[j].getAttribute('data-id');if(THUMB[id])ts[j].style.backgroundImage='url("'+THUMB[id]+'")';io.observe(ts[j]);}}
+function fillGrid(g){if(g.firstChild)return;var run=GRIDS[g.getAttribute('data-g')]||[],h='';for(var i=0;i<run.length;i++)h+='<button class="tile'+(SEL[run[i].id]?' sel':'')+'" data-id="'+run[i].id+'" aria-label="Photo"></button>';g.innerHTML=h;var ts=g.children;for(var j=0;j<ts.length;j++){var id=ts[j].getAttribute('data-id');if(THUMB[id])ts[j].style.backgroundImage='url("'+THUMB[id]+'")';io.observe(ts[j]);}}
 function emptyGrid(g){if(!g.firstChild)return;var ts=g.children;for(var j=0;j<ts.length;j++){io.unobserve(ts[j]);delete want[ts[j].getAttribute('data-id')];}g.innerHTML='';}
 function observeTiles(){
  if(io)io.disconnect();if(gio)gio.disconnect();
@@ -554,10 +617,10 @@ document.addEventListener('keydown',function(e){if(!viewer.classList.contains('o
 (function(){
  var sx=0,sy=0,tid=null,pending=false;
  var holdT=null;
- main.addEventListener('pointerdown',function(e){var t=e.target.closest('.tile');if(!t)return;tid=+t.getAttribute('data-id');sx=e.clientX;sy=e.clientY;pending=true;clearTimeout(holdT);holdT=setTimeout(function(){if(pending){pending=false;buzz('nope');toast('SELECTING COMES WITH QUICK FOLDERS (1.7)');}},500);});
+ main.addEventListener('pointerdown',function(e){var t=e.target.closest('.tile');if(!t)return;tid=+t.getAttribute('data-id');sx=e.clientX;sy=e.clientY;pending=true;clearTimeout(holdT);holdT=setTimeout(function(){if(pending){pending=false;buzz('hold');lg('ACT','select');if(!SEL[tid])selStart(tid);}},500);});
  ['pointerup','pointercancel'].forEach(function(n){main.addEventListener(n,function(){clearTimeout(holdT);});});
  main.addEventListener('pointermove',function(e){if(pending&&(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10))pending=false;});
- main.addEventListener('pointerup',function(e){if(pending){pending=false;var t=e.target.closest('.tile');if(t&&+t.getAttribute('data-id')===tid){buzz('press');lg('ACT','open photo');openViewer(tid);}}});
+ main.addEventListener('pointerup',function(e){if(pending){pending=false;var t=e.target.closest('.tile');if(t&&+t.getAttribute('data-id')===tid){if(S.sel){buzz('select');selToggle(tid);}else{buzz('press');lg('ACT','open photo');openViewer(tid);}}}});
  main.addEventListener('pointercancel',function(){pending=false;});
  main.addEventListener('contextmenu',function(e){e.preventDefault();});
  main.addEventListener('scroll',function(){pending=false;},{passive:true});
@@ -614,9 +677,9 @@ function toolsHTML(){
  h+='<div class="note" style="margin-top:14px">POD GALLERY MODULE · VERSION '+esc(VERSION)+'</div>';
  return h;
 }
-function openTools(){tools.innerHTML=toolsHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');}
+function openTools(){S.mv=false;tools.innerHTML=toolsHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');}
 function closeTools(){if(!tools.classList.contains('open')||tools.classList.contains('closing'))return;if(reduced()){tools.classList.remove('open');dim.classList.remove('open');return;}tools.classList.add('closing');dim.classList.add('closing');setTimeout(function(){tools.classList.remove('open','closing');dim.classList.remove('open','closing');},230);}
-function refreshTools(){var sc=tools.scrollTop;tools.innerHTML=toolsHTML();tools.scrollTop=sc;}
+function refreshTools(){var sc=tools.scrollTop;tools.innerHTML=S.mv?moveHTML():toolsHTML();tools.scrollTop=sc;}
 tools.addEventListener('click',function(e){
  var p=e.target.closest('[data-hplay]'),l=e.target.closest('[data-hl]'),bgb=e.target.closest('[data-bg]');
  if(bgb){var kk=bgb.getAttribute('data-bg');try{localStorage.setItem('podgal.bg',kk);}catch(x){}applyBg(kk);refreshTools();buzz('select');lg('ACT','background '+kk);return;}
@@ -633,6 +696,7 @@ tools.addEventListener('click',function(e){
 
 /* ---------- clicks ---------- */
 document.addEventListener('click',function(e){
+ if(S.sel){var dh=e.target.closest('.dh');if(dh&&main.contains(dh)){buzz('select');selDay(dh.getAttribute('data-day'));return;}}
  var b=e.target.closest('[data-act]');if(!b)return;
  var a=b.getAttribute('data-act'),v=b.getAttribute('data-v');
  switch(a){
@@ -652,6 +716,12 @@ document.addEventListener('click',function(e){
   case 'vclose':vclose();break;
   case 'vprev':vgo(-1);break;
   case 'vnext':vgo(1);break;
+  case 'selcancel':buzz('soft');selClear();break;
+  case 'moveopen':if(!selCount())break;S.mv=true;tools.innerHTML=moveHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;
+  case 'moveto':doMove(v);break;
+  case 'movenew':{var mi=$('mvname');doMove(mi?mi.value:'');break;}
+  case 'qfun':QF=QF.filter(function(q){return q!==v;});saveQF();renderAll(true);toast('UNPINNED · THE FOLDER AND PHOTOS STAY');break;
+  case 'undo':{var fn=showUndo.fn;hideUndo();if(fn)fn();break;}
   case 'opentools':openTools();break;
   case 'toolsclose':closeTools();break;
   case 'tseg':S.tseg=v;refreshTools();break;
@@ -672,6 +742,7 @@ try{
  if(AP){
   AP.addListener('backButton',function(){
    if(tools.classList.contains('open'))closeTools();
+   else if(S.sel)selClear();
    else if(viewer.classList.contains('open'))vclose();
    else if(S.tab==='folders'){go(function(){S.tab='timeline';},'back');}
    else if(S.scope!=='all'){go(function(){S.scope='all';},'back');}

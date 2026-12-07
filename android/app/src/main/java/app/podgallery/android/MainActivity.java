@@ -1,6 +1,8 @@
 package app.podgallery.android;
 
+import android.content.Intent;
 import android.os.Bundle;
+import com.getcapacitor.PluginHandle;
 import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
 
@@ -16,5 +18,17 @@ public class MainActivity extends BridgeActivity {
         ws.setSupportZoom(false);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == GalleryPlugin.MOVE_REQ) {
+            PluginHandle h = getBridge().getPlugin("Gallery");
+            if (h != null && h.getInstance() instanceof GalleryPlugin) {
+                ((GalleryPlugin) h.getInstance()).moveResult(resultCode);
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 }

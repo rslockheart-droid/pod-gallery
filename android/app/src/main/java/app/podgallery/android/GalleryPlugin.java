@@ -1,6 +1,11 @@
 package app.podgallery.android;
 
 import android.Manifest;
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.IntentSender;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.database.Cursor;
@@ -341,5 +346,132 @@ public class GalleryPlugin extends Plugin {
         row.put(focal10);
         row.put(f35);
         return row;
+    }
+
+    // ---------- moving photos into a folder ----------
+    static final int MOVE_REQ = 7411;
+    private PluginCall moveCall;
+    private List<Uri> moveWait = new ArrayList<>();
+    private List<Long> moveWaitIds = new ArrayList<>();
+    private String moveRel;
+    private JSObject moveOlds = new JSObject();
+    private JSArray moveDone = new JSArray();
+
+    /** Moves photos: {ids:[...], rel:"Pictures/Name/"}. Android asks once for permission to change them. */
+    @PluginMethod
+    public void moveTo(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                moveNow(call);
+            } catch (Throwable t) {
+                call.reject("move failed: " + t);
+            }
+        });
+    }
+
+    private String relOf(Uri uri) {
+        try (Cursor c = getContext().getContentResolver().query(uri, new String[] { MediaStore.Images.Media.RELATIVE_PATH }, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception e) { }
+        return null;
+    }
+
+    private boolean setRel(Uri uri, String rel) {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.RELATIVE_PATH, rel);
+            return getContext().getContentResolver().update(uri, v, null, null) > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void moveNow(PluginCall call) throws Exception {
+        if (Build.VERSION.SDK_INT < 30) {
+            call.reject("Moving photos needs Android 11 or newer");
+            return;
+        }
+        JSArray ids = call.getArray("ids");
+        String rel = call.getString("rel");
+        if (ids == null || rel == null || !rel.startsWith("Pictures/") && !rel.startsWith("DCIM/")) {
+            call.reject("Bad move request");
+            return;
+        }
+        if (!rel.endsWith("/")) rel = rel + "/";
+        if (moveCall != null) {
+            call.reject("Another move is still waiting for Android");
+            return;
+        }
+        Uri base = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        JSObject olds = new JSObject();
+        JSArray done = new JSArray();
+        List<Uri> wait = new ArrayList<>();
+        List<Long> waitIds = new ArrayList<>();
+        for (int i = 0; i < ids.length(); i++) {
+            long id = ids.getLong(i);
+            Uri u = ContentUris.withAppendedId(base, id);
+            String old = relOf(u);
+            if (old == null) continue;
+            if (old.equals(rel)) { continue; }
+            if (setRel(u, rel)) {
+                olds.put(String.valueOf(id), old);
+                done.put(id);
+            } else {
+                wait.add(u);
+                waitIds.add(id);
+                olds.put(String.valueOf(id), old);
+            }
+        }
+        if (wait.isEmpty()) {
+            JSObject r = new JSObject();
+            r.put("moved", done);
+            r.put("olds", olds);
+            call.resolve(r);
+            return;
+        }
+        PendingIntent pi = MediaStore.createWriteRequest(getContext().getContentResolver(), wait);
+        moveCall = call;
+        moveWait = wait;
+        moveWaitIds = waitIds;
+        moveRel = rel;
+        moveOlds = olds;
+        moveDone = done;
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startIntentSenderForResult(pi.getIntentSender(), MOVE_REQ, null, 0, 0, 0);
+            } catch (IntentSender.SendIntentException e) {
+                PluginCall c = moveCall;
+                moveCall = null;
+                if (c != null) c.reject("Could not ask Android: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Called by MainActivity when the Android permission screen closes. */
+    public void moveResult(final int resultCode) {
+        final PluginCall c = moveCall;
+        if (c == null) return;
+        moveCall = null;
+        calls.execute(() -> {
+            try {
+                JSArray done = moveDone;
+                JSObject olds = moveOlds;
+                if (resultCode == Activity.RESULT_OK) {
+                    for (int i = 0; i < moveWait.size(); i++) {
+                        if (setRel(moveWait.get(i), moveRel)) done.put(moveWaitIds.get(i));
+                        else olds.remove(String.valueOf(moveWaitIds.get(i)));
+                    }
+                } else {
+                    for (int i = 0; i < moveWaitIds.size(); i++) olds.remove(String.valueOf(moveWaitIds.get(i)));
+                }
+                JSObject r = new JSObject();
+                r.put("moved", done);
+                r.put("olds", olds);
+                r.put("cancelled", resultCode != Activity.RESULT_OK);
+                c.resolve(r);
+            } catch (Throwable t) {
+                c.reject("move failed: " + t);
+            }
+        });
     }
 }
