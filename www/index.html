@@ -136,9 +136,9 @@ main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
 .tile.sel::before{content:"";position:absolute;inset:0;background:rgba(201,160,143,.28)}
 .tile.sel::after{content:"";position:absolute;right:6px;top:6px;width:16px;height:16px;background:var(--tx);border:2px solid var(--bg)}
 .hd2{display:flex;justify-content:space-between;align-items:center}
-.selbar{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 8px;align-items:center}
-.selbar .chip{padding:0 9px;font-size:11px;letter-spacing:.06em}
-.selbar .chip.go{background:var(--tx);color:var(--bg);flex:1;min-width:0}
+.selbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 34px 8px 20px}
+.selbar .chip{padding:0;font-size:11px;letter-spacing:.06em;width:100%;text-align:center}
+.selbar .chip.go{background:var(--tx);color:var(--bg)}
 .selbar .chip.del{border-color:var(--ac);color:#8a5a49}
 .qrow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.qrow .row{flex:1;margin:0}
 .qrow .un{border:1px solid var(--ln);background:transparent;font-size:10px;letter-spacing:.12em;padding:0 10px}
@@ -567,7 +567,7 @@ function renderTop(){
  if(S.tab==='timeline'&&S.group!=='date')ab+='<button class="chip sm on" data-act="grp" data-v="date">BY '+esc(FBYK[S.group].t)+' ×</button>';
  if(ab)h+='<div class="activebar"><div class="chips">'+ab+'</div></div>';
  if(S.wide)h+='<div class="tabs">'+[['timeline','TIMELINE',0],['colours','COLOURS',0],['filter','FILTER',0]].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+(t[2]?' soon':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
- if(S.sel)h+='<div class="selbar"><button class="chip" data-act="selcancel">CANCEL</button><button class="chip" data-act="selall">'+(selCount()>=visible().length?'NONE':'ALL')+'</button><button class="chip" data-act="seldet">DETAILS</button><button class="chip go" data-act="moveopen">MOVE</button><button class="chip del" data-act="seldel">DELETE</button></div>';
+ if(S.sel)h+='<div class="selbar"><button class="chip" data-act="selall">'+(selCount()>=visible().length?'NONE':'ALL')+'</button><button class="chip go" data-act="moveopen">MOVE</button><button class="chip del" data-act="seldel">DELETE</button><button class="chip" data-act="seldet">DETAILS</button></div>';
  top_.innerHTML=h;
 }
 function hintText(){return S.access!=='yes'?'':S.sel?'TAP PHOTOS TO ADD OR REMOVE · TAP A DATE FOR A DAY':S.tab==='folders'?'TAP A FOLDER TO OPEN IT':S.tab==='colours'?'TAP A COLOUR TO SEE ITS PHOTOS':S.tab==='filter'?'TAP DETAILS TO FILTER · GROUP BY SHOWS ON THE TIMELINE':'TAP A PHOTO TO OPEN · DRAG THE RIGHT EDGE FOR MONTHS';}
