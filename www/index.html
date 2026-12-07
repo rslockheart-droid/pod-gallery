@@ -171,6 +171,10 @@ main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
 .frow .fth3{display:flex;gap:3px;width:132px;flex:none}.frow .fth3 .fth{width:40px;flex:none}
 .frow .ct{font-size:13px;letter-spacing:.1em;min-width:48px;text-align:right}
 .fdel{flex:none;height:34px;padding:0 12px;border:1px solid var(--ac);background:transparent;color:var(--tx);font-size:11px;letter-spacing:.14em}.fdel.arm{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.frow.fsel{background:var(--tx);color:var(--bg);box-shadow:0 3px 0 rgba(63,59,44,.25)}.frow.fsel .sub{color:#cfcabb}
+.fbar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--bg);border-top:1px solid var(--ln);margin-top:14px}.fbar span{flex:1;font-size:11px;letter-spacing:.16em;color:var(--mu)}.fbar button{height:36px;padding:0 14px;border:1px solid var(--tx);background:transparent;font-size:12px;letter-spacing:.14em;color:var(--tx)}
+.hidhd{display:block;width:100%;text-align:left;margin-top:26px;padding:10px 4px;border:0;border-top:1px dotted var(--ln);background:none;font-size:11px;letter-spacing:.2em;color:var(--mu);opacity:.65}.hidhd span{float:right}
+.hidrow{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px dotted var(--ln);opacity:.6}.hidrow .fi{flex:1;min-width:0}.hidrow .nm{font-size:14px;letter-spacing:.06em}.hidrow .sub{font-size:11px;letter-spacing:.08em;color:var(--mu);margin-top:3px}
 .qtag{margin-left:8px;font-size:9px;letter-spacing:.16em;padding:2px 5px;border:1px solid var(--ac);color:var(--ac);vertical-align:2px}
 .newqf{display:block;width:100%;height:50px;margin-top:14px;border:1px dashed var(--ln);background:none;font-size:12px;letter-spacing:.2em;color:var(--tx)}
 .dr{position:relative;height:30px;margin:6px 6px 0}
@@ -310,7 +314,7 @@ var ACT_H={flt:'select',grp:'select',fltclear:'soft',tab:'nav',openfolder:'press
 document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');lg('ACT',a+(b.getAttribute('data-v')&&a!=='openfolder'&&a!=='sidefolder'?' '+b.getAttribute('data-v'):''));if(ACT_H[a]&&!(a==='cols'&&Date.now()-holdAt<700))buzz(ACT_H[a]);},true);
 
 /* ---------- state and data ---------- */
-var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,mon:'',isoR:null,empt:[],delArm:'',BIN:null,BINSEL:{},tseg:'log',group:'date',flt:{},idx:null};
+var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,mon:'',isoR:null,empt:[],delArm:'',fsel:{},hidOpen:false,BIN:null,BINSEL:{},tseg:'log',group:'date',flt:{},idx:null};
 var GRIDS={},gio=null;var photos=[],folders={},THUMB={},DISP={},req={},want={},busy=0,io=null,foldersCache=null;
 function foldersList(){return Object.keys(folders).map(function(k){return folders[k];}).sort(function(a,b){return b.count-a.count;});}
 function loadPhotos(quiet){
@@ -335,6 +339,9 @@ function boot(){
 
 /* ---------- selecting photos and quick folders ---------- */
 var SEL={},QF=[];try{QF=JSON.parse(localStorage.getItem('podgal.qf')||'[]');if(!Array.isArray(QF))QF=[];}catch(e){QF=[];}
+var HID={};try{HID=JSON.parse(localStorage.getItem('podgal.hid')||'{}')||{};}catch(e){}
+function saveHID(){try{localStorage.setItem('podgal.hid',JSON.stringify(HID));}catch(e){}}
+function fselIds(){return Object.keys(S.fsel||{});}
 function saveQF(){try{localStorage.setItem('podgal.qf',JSON.stringify(QF));}catch(e){}}
 function loadEmpties(){return call('emptyDirs').then(function(r){S.empt=r.dirs||[];if(S.tab==='folders')renderAll(true);}).catch(function(){});}
 function qfRel(n){return 'Pictures/'+n+'/';}
@@ -620,21 +627,28 @@ function renderFoot(){
 }
 function folderRow(f,on){return '<button class="row'+(on?' on':'')+'" data-act="openfolder" data-v="'+esc(f.id)+'"><div><div class="nm">'+esc(f.name)+'</div><div class="sub">'+esc(f.path)+'</div></div><div class="ct">'+f.count+'</div></button>';}
 function delBtn(path){return '<button class="fdel'+(S.delArm===path?' arm':'')+'" data-act="delempty" data-v="'+esc(path)+'">'+(S.delArm===path?'SURE?':'DELETE')+'</button>';}
-function frow(f,name,quick,th,zpath){
+function frow(f,name,quick,th,zpath,hid){
  var t=(th||[]).map(function(id){return '<span class="fth" data-id="'+id+'"></span>';}).join('');
  if(!f){var pa=zpath||qfRel(name);return '<div class="frow zero"><div class="fi"><div class="nm">'+esc(name)+(quick?'<span class="qtag">QUICK</span>':'')+'</div><div class="sub">'+esc(pa)+' · EMPTY</div></div>'+delBtn(pa)+'</div>';}
- return '<button class="frow" data-act="openfolder" data-v="'+esc(f.id)+'"'+(quick?' data-qf="'+esc(name)+'"':'')+'><div class="fi"><div class="nm">'+esc(name)+(quick?'<span class="qtag">QUICK</span>':'')+'</div><div class="sub">'+esc(f.path)+'</div></div><div class="fth3">'+t+'</div><div class="ct">'+f.count+'</div></button>';
+ return '<button class="frow'+(S.fsel[f.id]?' fsel':'')+(hid?' hidr':'')+'" data-act="openfolder" data-v="'+esc(f.id)+'" data-fid="'+esc(f.id)+'"'+(quick?' data-qf="'+esc(name)+'"':'')+'><div class="fi"><div class="nm">'+esc(name)+(quick?'<span class="qtag">QUICK</span>':'')+'</div><div class="sub">'+esc(f.path)+'</div></div><div class="fth3">'+t+'</div><div class="ct">'+f.count+'</div></button>';
 }
 function foldersHTML(){
  var th={};photos.forEach(function(p){var a=th[p.f]||(th[p.f]=[]);if(a.length<3)a.push(p.id);});
- var qrels={},h='';QF.forEach(function(q){qrels[qfRel(q)]=1;});
- if(QF.length){h+='<div class="lbl" style="margin-top:2px">PINNED · QUICK FOLDERS</div>';QF.forEach(function(q){var f=qfFolder(q);h+=frow(f,q,true,f?th[f.id]:[]);});}
- h+='<div class="lbl" style="margin-top:'+(QF.length?'18':'2')+'px">FOLDERS</div>';
- foldersList().filter(function(f){return !qrels[f.path];}).forEach(function(f){h+=frow(f,f.name,false,th[f.id]);});
- var have={};foldersList().forEach(function(f){have[f.path]=1;});QF.forEach(function(q){have[qfRel(q)]=1;});
+ var qrels={},h='',all=foldersList(),vis=all.filter(function(f){return !HID[f.path];}),hid=all.filter(function(f){return HID[f.path];});
+ QF.forEach(function(q){qrels[qfRel(q)]=1;});
+ var qs=QF.filter(function(q){return !HID[qfRel(q)];});
+ if(qs.length){h+='<div class="lbl" style="margin-top:2px">PINNED · QUICK FOLDERS</div>';qs.forEach(function(q){var f=qfFolder(q);h+=frow(f,q,true,f?th[f.id]:[]);});}
+ h+='<div class="lbl" style="margin-top:'+(qs.length?'18':'2')+'px">FOLDERS</div>';
+ vis.filter(function(f){return !qrels[f.path];}).forEach(function(f){h+=frow(f,f.name,false,th[f.id]);});
+ var have={};all.forEach(function(f){have[f.path]=1;});QF.forEach(function(q){have[qfRel(q)]=1;});
  var em=(S.empt||[]).filter(function(d){return !have[d];});
  if(em.length){h+='<div class="lbl" style="margin-top:18px">EMPTY FOLDERS</div>';em.forEach(function(d){var nm=d.replace(/\/$/,'').split('/').pop();h+=frow(null,nm,false,[],d);});}
  h+='<button class="newqf" data-act="qfnewf">+ NEW QUICK FOLDER</button>';
+ if(hid.length){h+='<button class="hidhd" data-act="hidtoggle">HIDDEN FOLDERS · '+hid.length+' <span>'+(S.hidOpen?'▾':'▸')+'</span></button>';
+  if(S.hidOpen)hid.forEach(function(f){h+='<div class="hidrow"><div class="fi"><div class="nm">'+esc(f.name)+'</div><div class="sub">'+esc(f.path)+' · '+f.count+'</div></div><button class="fdel" data-act="unhide" data-v="'+esc(f.path)+'">UNHIDE</button></div>';});}
+ var n=fselIds().length;
+ if(n){var anyQ=fselIds().some(function(id){var f=folders[id];return f&&QF.some(function(q){return qfRel(q)===f.path;});});
+  h+='<div class="fbar"><span>'+n+' SELECTED</span><button data-act="fhide">HIDE</button>'+(anyQ?'<button data-act="funpin">UNPIN</button>':'')+'<button data-act="fnone">NONE</button></div>';}
  return h;
 }
 function gateHTML(){
@@ -801,7 +815,7 @@ document.addEventListener('keydown',function(e){if(!viewer.classList.contains('o
  main.addEventListener('pointerdown',function(e){var t=e.target.closest('.tile');if(!t)return;tid=+t.getAttribute('data-id');sx=e.clientX;sy=e.clientY;pending=true;clearTimeout(holdT);holdT=setTimeout(function(){if(pending&&!t.getAttribute('data-cn')){pending=false;buzz('hold');lg('ACT','select');if(!SEL[tid])selStart(tid);}},500);});
  ['pointerup','pointercancel'].forEach(function(n){main.addEventListener(n,function(){clearTimeout(holdT);});});
  main.addEventListener('pointermove',function(e){if(pending&&(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10))pending=false;});
- var qh=null;main.addEventListener('pointerdown',function(e){var r=e.target.closest('.frow[data-qf]');if(!r)return;var nm=r.getAttribute('data-qf');clearTimeout(qh);qh=setTimeout(function(){holdAt=Date.now();buzz('hold');QF=QF.filter(function(q){return q!==nm;});saveQF();renderAll(true);showUndo('UNPINNED '+nm.toUpperCase()+' · THE FOLDER STAYS',function(){QF.push(nm);saveQF();renderAll(true);});},560);});
+ var qh=null;main.addEventListener('pointerdown',function(e){var r=e.target.closest('.frow[data-fid]');if(!r)return;var id=r.getAttribute('data-fid');clearTimeout(qh);qh=setTimeout(function(){holdAt=Date.now();buzz('hold');if(S.fsel[id])delete S.fsel[id];else S.fsel[id]=1;renderAll(true);},520);});
  ['pointerup','pointercancel','pointermove'].forEach(function(n){main.addEventListener(n,function(){clearTimeout(qh);});});
  main.addEventListener('pointerup',function(e){if(pending){pending=false;var t=e.target.closest('.tile');if(t&&+t.getAttribute('data-id')===tid){var cn=t.getAttribute('data-cn');if(S.sel&&!cn){buzz('select');selToggle(tid);}else{buzz('press');lg('ACT','open photo');openViewer(tid,cn?inScope().filter(function(p){return colName(p.id)===cn;}):null);}}}});
  main.addEventListener('pointercancel',function(){pending=false;});
@@ -889,7 +903,7 @@ document.addEventListener('click',function(e){
   case 'tab':
    if(v==='filter'){buzz('press');openFilter();break;}
    {var order=['timeline','folders','colours','filter'],dr=order.indexOf(v)>=order.indexOf(S.tab)?'fwd':'back';go(function(){S.tab=v;},dr);}break;
-  case 'openfolder':if(Date.now()-holdAt<800)break;go(function(){S.scope=v;S.tab='timeline';},'fwd');break;
+  case 'openfolder':if(Date.now()-holdAt<800)break;if(fselIds().length){if(S.fsel[v])delete S.fsel[v];else S.fsel[v]=1;buzz('tick');renderAll(true);break;}go(function(){S.scope=v;S.tab='timeline';},'fwd');break;
   case 'sidefolder':go(function(){S.scope=v;S.tab='timeline';},'fwd');break;
   case 'colpick':S.flt.col=[v];S.group='date';go(function(){S.tab='timeline';},'fwd');break;
   case 'cscope':S.scope=v;renderAll(true);break;
@@ -918,6 +932,11 @@ document.addEventListener('click',function(e){
   case 'delempty':{if(S.delArm!==v){S.delArm=v;clearTimeout(window._da);window._da=setTimeout(function(){S.delArm='';if(S.tab==='folders')renderAll(true);},4000);buzz('nope');renderAll(true);break;}
    S.delArm='';var qn=null;QF.forEach(function(q){if(qfRel(q)===v)qn=q;});
    call('removeDir',{rel:v}).then(function(r){if(r&&r.ok){if(qn){QF=QF.filter(function(q){return q!==qn;});saveQF();}S.empt=(S.empt||[]).filter(function(d){return d!==v;});lg('ACT','deleted empty folder');toast('FOLDER DELETED FROM THE PHONE');buzz('confirm');}else{toast('NOT DELETED · '+((r&&r.why)||'UNKNOWN').toUpperCase());buzz('nope');}renderAll(true);}).catch(function(e){toast('NOT DELETED · '+((e&&e.message)||'ERROR').toUpperCase());renderAll(true);});break;}
+  case 'hidtoggle':S.hidOpen=!S.hidOpen;renderAll(true);break;
+  case 'fnone':S.fsel={};renderAll(true);break;
+  case 'fhide':{var ids=fselIds();ids.forEach(function(id){var f=folders[id];if(f)HID[f.path]=1;});saveHID();S.fsel={};if(S.scope!=='all'&&folders[S.scope]&&HID[folders[S.scope].path])S.scope='all';buzz('confirm');renderAll(true);showUndo(ids.length+' FOLDER'+(ids.length===1?'':'S')+' HIDDEN · SEE HIDDEN FOLDERS AT THE BOTTOM',function(){ids.forEach(function(id){var f=folders[id];if(f)delete HID[f.path];});saveHID();renderAll(true);});break;}
+  case 'funpin':{fselIds().forEach(function(id){var f=folders[id];if(!f)return;QF=QF.filter(function(q){return qfRel(q)!==f.path;});});saveQF();S.fsel={};renderAll(true);toast('UNPINNED · THE FOLDERS STAY');break;}
+  case 'unhide':delete HID[v];saveHID();buzz('restore');renderAll(true);break;
   case 'qfnewf':S.mv='newqf';tools.innerHTML=newqfHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;
   case 'qfmake':{var ni=$('qfname'),nn=qfClean(ni?ni.value:'');if(!nn){toast('NAME THE FOLDER FIRST');break;}if(QF.map(function(x){return x.toLowerCase();}).indexOf(nn.toLowerCase())<0){QF.push(nn);saveQF();}closeTools();renderAll(true);toast('PINNED · IT BECOMES A REAL FOLDER WHEN YOU MOVE PHOTOS IN');buzz('confirm');break;}
   case 'qfun':QF=QF.filter(function(q){return q!==v;});saveQF();renderAll(true);toast('UNPINNED · THE FOLDER AND PHOTOS STAY');break;
@@ -945,6 +964,7 @@ try{
   AP.addListener('backButton',function(){
    if(tools.classList.contains('open'))closeTools();
    else if(S.sel)selClear();
+   else if(fselIds().length){S.fsel={};renderAll(true);}
    else if(viewer.classList.contains('open'))vclose();
    else if(S.tab!=='timeline'){go(function(){S.tab='timeline';},'back');}
    else if(S.scope!=='all'){go(function(){S.scope='all';},'back');}
