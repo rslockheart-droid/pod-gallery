@@ -23,8 +23,10 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Install
         run: npm install
-      - name: Put the build number in the app
-        run: sed -i "s/__BUILD__/${{ github.run_number }}/" www/index.html
+      - name: Put the version in the app
+        run: |
+          echo "POD_VERSION_NAME=$(cat VERSION)" >> "$GITHUB_ENV"
+          sed -i "s/__BUILD__/$(cat VERSION)/" www/index.html
       - name: Copy the app into the Android project
         run: npx cap sync android
       - name: Build the signed APK
@@ -41,7 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk PODGallery.apk
-          gh release create "build-${{ github.run_number }}" PODGallery.apk \
-            --title "POD Gallery Module · build ${{ github.run_number }}" \
-            --notes "Build ${{ github.run_number }}. On the phone: download PODGallery.apk and install it over the old one. Never uninstall first." \
+          gh release create "v$(cat VERSION)-b${{ github.run_number }}" PODGallery.apk \
+            --title "POD Gallery Module $(cat VERSION)" \
+            --notes "Version $(cat VERSION). On the phone: download PODGallery.apk and install it over the old one. Never uninstall first." \
             --latest

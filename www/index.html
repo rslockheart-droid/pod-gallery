@@ -125,7 +125,7 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 (function(){
 'use strict';
 var BUILD='__BUILD__';
-var VERSION='0.1.'+(/^[0-9]+$/.test(BUILD)?BUILD:'dev');
+var VERSION=(/^[0-9.]+$/.test(BUILD)?BUILD:'dev');
 var MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],DAY=['SUN','MON','TUE','WED','THU','FRI','SAT'];
 var $=function(i){return document.getElementById(i);};
 var appEl=$('app'),main=$('main'),top_=$('top'),foot=$('foot'),side=$('side'),col_=$('col'),viewer=$('viewer'),tools=$('tools'),dim=$('dim');

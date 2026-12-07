@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // Each online build gets the next number, so a new APK always installs over the old one.
         versionCode((System.getenv("POD_VERSION_CODE") ?: "1") as Integer)
-        versionName "0.1." + (System.getenv("POD_VERSION_CODE") ?: "1")
+        versionName (System.getenv("POD_VERSION_NAME") ?: "1.5")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
