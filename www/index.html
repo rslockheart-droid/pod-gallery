@@ -165,11 +165,12 @@ main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
 .cth{display:flex;gap:4px;margin-top:10px}
 .fth{flex:1;aspect-ratio:1/1;background:#cfc9ad center/cover;display:block;min-width:0}
 .frow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:0;border-bottom:1px dotted var(--ln);background:transparent;text-align:left;color:var(--tx)}
-.frow.zero{opacity:.55}
+.frow.zero .fi{opacity:.6}
 .frow .fi{flex:1;min-width:0}.frow .nm{font-size:15px;letter-spacing:.06em}
 .frow .sub{font-size:11px;letter-spacing:.08em;color:var(--mu);margin-top:3px;word-break:break-all}
 .frow .fth3{display:flex;gap:3px;width:132px;flex:none}.frow .fth3 .fth{width:40px;flex:none}
 .frow .ct{font-size:13px;letter-spacing:.1em;min-width:48px;text-align:right}
+.fdel{flex:none;height:34px;padding:0 12px;border:1px solid var(--ac);background:transparent;color:var(--tx);font-size:11px;letter-spacing:.14em}.fdel.arm{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .qtag{margin-left:8px;font-size:9px;letter-spacing:.16em;padding:2px 5px;border:1px solid var(--ac);color:var(--ac);vertical-align:2px}
 .newqf{display:block;width:100%;height:50px;margin-top:14px;border:1px dashed var(--ln);background:none;font-size:12px;letter-spacing:.2em;color:var(--tx)}
 .dr{position:relative;height:30px;margin:6px 6px 0}
@@ -309,7 +310,7 @@ var ACT_H={flt:'select',grp:'select',fltclear:'soft',tab:'nav',openfolder:'press
 document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');lg('ACT',a+(b.getAttribute('data-v')&&a!=='openfolder'&&a!=='sidefolder'?' '+b.getAttribute('data-v'):''));if(ACT_H[a]&&!(a==='cols'&&Date.now()-holdAt<700))buzz(ACT_H[a]);},true);
 
 /* ---------- state and data ---------- */
-var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,mon:'',isoR:null,BIN:null,BINSEL:{},tseg:'log',group:'date',flt:{},idx:null};
+var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,mon:'',isoR:null,empt:[],delArm:'',BIN:null,BINSEL:{},tseg:'log',group:'date',flt:{},idx:null};
 var GRIDS={},gio=null;var photos=[],folders={},THUMB={},DISP={},req={},want={},busy=0,io=null,foldersCache=null;
 function foldersList(){return Object.keys(folders).map(function(k){return folders[k];}).sort(function(a,b){return b.count-a.count;});}
 function loadPhotos(quiet){
@@ -320,7 +321,7 @@ function loadPhotos(quiet){
   var changed=np.length!==photos.length||(np[0]&&photos[0]&&np[0].id!==photos[0].id);
   photos=np;folders={};r.folders.forEach(function(f){folders[f.id]=f;});
   if(S.scope!=='all'&&!folders[S.scope])S.scope='all';
-  S.loading=false;S.error='';lg('INFO','loaded '+photos.length+' photos in '+Object.keys(folders).length+' folders');
+  loadEmpties();S.loading=false;S.error='';lg('INFO','loaded '+photos.length+' photos in '+Object.keys(folders).length+' folders');
   if(!quiet){S.dir='fwd';}
   setTimeout(function(){Promise.all([metaLoad(),colLoad()]).then(startIndex);},400);
   if(!quiet||changed)renderAll(quiet);
@@ -335,6 +336,7 @@ function boot(){
 /* ---------- selecting photos and quick folders ---------- */
 var SEL={},QF=[];try{QF=JSON.parse(localStorage.getItem('podgal.qf')||'[]');if(!Array.isArray(QF))QF=[];}catch(e){QF=[];}
 function saveQF(){try{localStorage.setItem('podgal.qf',JSON.stringify(QF));}catch(e){}}
+function loadEmpties(){return call('emptyDirs').then(function(r){S.empt=r.dirs||[];if(S.tab==='folders')renderAll(true);}).catch(function(){});}
 function qfRel(n){return 'Pictures/'+n+'/';}
 function qfClean(n){return (n||'').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,' ').trim().slice(0,30);}
 function qfFolder(n){var r=qfRel(n);for(var k in folders)if(folders[k].path===r)return folders[k];return null;}
@@ -617,9 +619,10 @@ function renderFoot(){
  foot.innerHTML='<div class="hint">'+hintText()+'</div><div class="bar">'+[['timeline','TIMELINE',0],['folders','FOLDERS',0],['colours','COLOURS',0],['filter','FILTER',0]].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+(t[2]?' soon':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
 }
 function folderRow(f,on){return '<button class="row'+(on?' on':'')+'" data-act="openfolder" data-v="'+esc(f.id)+'"><div><div class="nm">'+esc(f.name)+'</div><div class="sub">'+esc(f.path)+'</div></div><div class="ct">'+f.count+'</div></button>';}
-function frow(f,name,quick,th){
+function delBtn(path){return '<button class="fdel'+(S.delArm===path?' arm':'')+'" data-act="delempty" data-v="'+esc(path)+'">'+(S.delArm===path?'SURE?':'DELETE')+'</button>';}
+function frow(f,name,quick,th,zpath){
  var t=(th||[]).map(function(id){return '<span class="fth" data-id="'+id+'"></span>';}).join('');
- if(!f)return '<div class="frow zero"><div class="fi"><div class="nm">'+esc(name)+'<span class="qtag">QUICK</span></div><div class="sub">'+esc(qfRel(name))+' · EMPTY</div></div><div class="fth3"></div><div class="ct">0</div></div>';
+ if(!f){var pa=zpath||qfRel(name);return '<div class="frow zero"><div class="fi"><div class="nm">'+esc(name)+(quick?'<span class="qtag">QUICK</span>':'')+'</div><div class="sub">'+esc(pa)+' · EMPTY</div></div>'+delBtn(pa)+'</div>';}
  return '<button class="frow" data-act="openfolder" data-v="'+esc(f.id)+'"'+(quick?' data-qf="'+esc(name)+'"':'')+'><div class="fi"><div class="nm">'+esc(name)+(quick?'<span class="qtag">QUICK</span>':'')+'</div><div class="sub">'+esc(f.path)+'</div></div><div class="fth3">'+t+'</div><div class="ct">'+f.count+'</div></button>';
 }
 function foldersHTML(){
@@ -628,6 +631,9 @@ function foldersHTML(){
  if(QF.length){h+='<div class="lbl" style="margin-top:2px">PINNED · QUICK FOLDERS</div>';QF.forEach(function(q){var f=qfFolder(q);h+=frow(f,q,true,f?th[f.id]:[]);});}
  h+='<div class="lbl" style="margin-top:'+(QF.length?'18':'2')+'px">FOLDERS</div>';
  foldersList().filter(function(f){return !qrels[f.path];}).forEach(function(f){h+=frow(f,f.name,false,th[f.id]);});
+ var have={};foldersList().forEach(function(f){have[f.path]=1;});QF.forEach(function(q){have[qfRel(q)]=1;});
+ var em=(S.empt||[]).filter(function(d){return !have[d];});
+ if(em.length){h+='<div class="lbl" style="margin-top:18px">EMPTY FOLDERS</div>';em.forEach(function(d){var nm=d.replace(/\/$/,'').split('/').pop();h+=frow(null,nm,false,[],d);});}
  h+='<button class="newqf" data-act="qfnewf">+ NEW QUICK FOLDER</button>';
  return h;
 }
@@ -909,6 +915,9 @@ document.addEventListener('click',function(e){
   case 'seldel':if(selCount())doDelete();break;
   case 'moveto':doMove(v);break;
   case 'movenew':{var mi=$('mvname');doMove(mi?mi.value:'');break;}
+  case 'delempty':{if(S.delArm!==v){S.delArm=v;clearTimeout(window._da);window._da=setTimeout(function(){S.delArm='';if(S.tab==='folders')renderAll(true);},4000);buzz('nope');renderAll(true);break;}
+   S.delArm='';var qn=null;QF.forEach(function(q){if(qfRel(q)===v)qn=q;});
+   call('removeDir',{rel:v}).then(function(r){if(r&&r.ok){if(qn){QF=QF.filter(function(q){return q!==qn;});saveQF();}S.empt=(S.empt||[]).filter(function(d){return d!==v;});lg('ACT','deleted empty folder');toast('FOLDER DELETED FROM THE PHONE');buzz('confirm');}else{toast('NOT DELETED · '+((r&&r.why)||'UNKNOWN').toUpperCase());buzz('nope');}renderAll(true);}).catch(function(e){toast('NOT DELETED · '+((e&&e.message)||'ERROR').toUpperCase());renderAll(true);});break;}
   case 'qfnewf':S.mv='newqf';tools.innerHTML=newqfHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;
   case 'qfmake':{var ni=$('qfname'),nn=qfClean(ni?ni.value:'');if(!nn){toast('NAME THE FOLDER FIRST');break;}if(QF.map(function(x){return x.toLowerCase();}).indexOf(nn.toLowerCase())<0){QF.push(nn);saveQF();}closeTools();renderAll(true);toast('PINNED · IT BECOMES A REAL FOLDER WHEN YOU MOVE PHOTOS IN');buzz('confirm');break;}
   case 'qfun':QF=QF.filter(function(q){return q!==v;});saveQF();renderAll(true);toast('UNPINNED · THE FOLDER AND PHOTOS STAY');break;

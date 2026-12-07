@@ -15,6 +15,7 @@ import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Size;
 import com.getcapacitor.JSArray;
@@ -705,5 +706,77 @@ public class GalleryPlugin extends Plugin {
         row.put(id);
         for (int i = 0; i < 6; i++) row.put(ok ? sh[i] : -1);
         return row;
+    }
+
+    private static final String[] DIR_ROOTS = {"Pictures", "DCIM", "Download"};
+
+    private static boolean onlyHidden(File d) {
+        String[] n = d.list();
+        if (n == null) return false;
+        for (String x : n) if (!x.startsWith(".")) return false;
+        return true;
+    }
+
+    private void scanEmpty(File d, String rel, int depth, JSArray out) {
+        File[] kids = d.listFiles();
+        if (kids == null) return;
+        for (File k : kids) {
+            if (!k.isDirectory() || k.getName().startsWith(".")) continue;
+            String r = rel + k.getName() + "/";
+            if (onlyHidden(k)) out.put(r);
+            else if (depth < 3) scanEmpty(k, r, depth + 1, out);
+        }
+    }
+
+    /** Folders under Pictures, DCIM and Download that hold no files. Returns {dirs: ["Pictures/Name/", ...]}. */
+    @PluginMethod
+    public void emptyDirs(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                JSArray out = new JSArray();
+                File base = Environment.getExternalStorageDirectory();
+                for (String r : DIR_ROOTS) scanEmpty(new File(base, r), r + "/", 1, out);
+                JSObject o = new JSObject();
+                o.put("dirs", out);
+                call.resolve(o);
+            } catch (Throwable t) {
+                call.reject("scan failed: " + t);
+            }
+        });
+    }
+
+    /** Delete one empty folder from the phone. rel like "Pictures/Name/". Missing folder counts as done. */
+    @PluginMethod
+    public void removeDir(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                String rel = call.getString("rel", "");
+                String[] parts = rel.split("/");
+                boolean ok = parts.length >= 2 && !rel.contains("..");
+                boolean root = false;
+                for (String r : DIR_ROOTS) if (parts.length > 0 && parts[0].equals(r)) root = true;
+                if (!ok || !root) {
+                    call.reject("not allowed");
+                    return;
+                }
+                File d = new File(Environment.getExternalStorageDirectory(), rel);
+                JSObject o = new JSObject();
+                if (!d.exists()) {
+                    o.put("ok", true);
+                    o.put("gone", true);
+                } else if (!d.isDirectory() || !onlyHidden(d)) {
+                    o.put("ok", false);
+                    o.put("why", "not empty");
+                } else {
+                    File[] hid = d.listFiles();
+                    if (hid != null) for (File h : hid) h.delete();
+                    o.put("ok", d.delete());
+                    if (d.exists()) o.put("why", "Android would not let the app delete it");
+                }
+                call.resolve(o);
+            } catch (Throwable t) {
+                call.reject("delete failed: " + t);
+            }
+        });
     }
 }
