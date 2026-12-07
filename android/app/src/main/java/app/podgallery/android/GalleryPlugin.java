@@ -619,4 +619,92 @@ public class GalleryPlugin extends Plugin {
             }
         });
     }
+
+    // ---------- main colour of each photo ----------
+    /** Colour family of a batch: items [{id}] returns rows [id, code]. Codes: 0 red 1 orange 2 yellow 3 green 4 blue 5 purple 6 pink 7 brown 8 black 9 grey 10 white, -1 unreadable. */
+    @PluginMethod
+    public void colours(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                JSArray arr = call.getArray("items");
+                if (arr == null) {
+                    call.reject("items missing");
+                    return;
+                }
+                List<Callable<JSArray>> jobs = new ArrayList<>();
+                for (int i = 0; i < arr.length(); i++) {
+                    final long id = arr.getJSONObject(i).getLong("id");
+                    jobs.add(() -> readColour(id));
+                }
+                List<Future<JSArray>> res = pool.invokeAll(jobs);
+                JSArray rows = new JSArray();
+                for (Future<JSArray> fu : res) rows.put(fu.get());
+                JSObject ret = new JSObject();
+                ret.put("rows", rows);
+                call.resolve(ret);
+            } catch (Throwable t) {
+                call.reject("colours failed: " + t);
+            }
+        });
+    }
+
+    private JSArray readColour(long id) {
+        int code = -1;
+        try {
+            Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);
+            ImageDecoder.Source src = ImageDecoder.createSource(getContext().getContentResolver(), uri);
+            Bitmap bmp = ImageDecoder.decodeBitmap(src, (decoder, info, s) -> {
+                Size sz = info.getSize();
+                int m = Math.max(sz.getWidth(), sz.getHeight());
+                if (m > 32) {
+                    float f = 32f / (float) m;
+                    decoder.setTargetSize(Math.max(1, Math.round(sz.getWidth() * f)), Math.max(1, Math.round(sz.getHeight() * f)));
+                }
+                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            });
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            int[] px = new int[w * h];
+            bmp.getPixels(px, 0, w, 0, 0, w, h);
+            bmp.recycle();
+            double[] wt = new double[8];
+            double sumV = 0;
+            int chroma = 0;
+            float[] hsv = new float[3];
+            for (int p : px) {
+                android.graphics.Color.colorToHSV(p, hsv);
+                sumV += hsv[2];
+                if (hsv[1] >= 0.2f && hsv[2] >= 0.2f) {
+                    chroma++;
+                    float hu = hsv[0];
+                    int f;
+                    if (hu < 15 || hu >= 345) f = 0;
+                    else if (hu < 45) f = hsv[2] < 0.55f ? 7 : 1;
+                    else if (hu < 70) f = 2;
+                    else if (hu < 170) f = 3;
+                    else if (hu < 260) f = 4;
+                    else if (hu < 300) f = 5;
+                    else f = 6;
+                    wt[f == 7 ? 7 : f] += hsv[1] * hsv[2];
+                }
+            }
+            int n = px.length;
+            if (n > 0) {
+                if (chroma >= n * 0.25) {
+                    int best = 0;
+                    for (int i = 1; i < 8; i++) if (wt[i] > wt[best]) best = i;
+                    code = best;
+                } else {
+                    double mv = sumV / n;
+                    code = mv < 0.25 ? 8 : mv > 0.75 ? 10 : 9;
+                }
+            }
+        } catch (Throwable t) {
+            code = -1;
+        }
+        JSArray row = new JSArray();
+        row.put(id);
+        row.put(code);
+        return row;
+    }
 }
