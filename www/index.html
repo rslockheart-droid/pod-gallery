@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>POD Gallery Module</title>
+<script>
+(function(){var errs=[];function show(){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;left:8px;right:8px;top:60px;z-index:99999;background:#3F3B2C;color:#E8E3CF;font:12px/1.5 monospace;padding:12px;max-height:60%;overflow:auto;-webkit-user-select:text;user-select:text';(document.body||document.documentElement).appendChild(d);}
+d.innerHTML='<b>POD GALLERY HIT A PROBLEM</b><br><textarea id="fatalt" readonly style="width:100%;height:120px;background:#E8E3CF;color:#3F3B2C;font:11px monospace;border:0;margin-top:6px"></textarea><br><button id="fatalb" style="height:40px;margin-top:6px;padding:0 16px">COPY</button>';
+var t=document.getElementById('fatalt');t.value=errs.join('\n');document.getElementById('fatalb').onclick=function(){t.focus();t.select();try{document.execCommand('copy');this.textContent='COPIED';}catch(e){}};}catch(e){}}
+window.addEventListener('error',function(e){errs.push((e.message||'error')+' @'+((e.filename||'').split('/').pop())+':'+(e.lineno||0)+':'+(e.colno||0));show();});
+window.addEventListener('unhandledrejection',function(e){errs.push('promise: '+(e.reason&&e.reason.message?e.reason.message:e.reason));show();});})();
+</script>
 <style>
 :root{--bg:#E8E3CF;--pn:#F1EDDC;--tx:#3F3B2C;--mu:#5A5642;--ln:#B9B398;--ac:#C9A08F;--fg:'Jost','Avenir Next',Futura,'Century Gothic',sans-serif;--cols:3}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -168,8 +175,10 @@ function mockGallery(){
   display:function(o){return Promise.resolve({path:draw(o.id,900,600)});}
  };
 }
-var G=NATIVE?CAP.registerPlugin('Gallery'):mockGallery();
-function src(p){return NATIVE?CAP.convertFileSrc(p):p;}
+function nativePlugin(n){try{if(CAP.Plugins&&CAP.Plugins[n])return CAP.Plugins[n];}catch(e){}try{if(CAP.registerPlugin)return CAP.registerPlugin(n);}catch(e){}return null;}
+var G=NATIVE?nativePlugin('Gallery'):mockGallery();
+if(!G){lg('ERR','The Gallery add-on is missing from this app build');G={};['status','requestAccess','list','thumbs','display'].forEach(function(k){G[k]=function(){return Promise.reject(new Error('Gallery add-on missing'));};});}
+function src(p){if(!NATIVE)return p;try{if(CAP.convertFileSrc)return CAP.convertFileSrc(p);}catch(e){}return location.origin+'/_capacitor_file_'+p;}
 function call(name,arg){
  var t0=Date.now(),slow=setTimeout(function(){lg('WARN','Gallery.'+name+' still waiting after 8s');},8000);
  var p;try{p=Promise.resolve(G[name](arg));}catch(e){clearTimeout(slow);lg('ERR','Gallery.'+name+' threw: '+(e&&e.message?e.message:e));return Promise.reject(e);}
@@ -449,7 +458,7 @@ function layout(){
 }
 var rt=null;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(layout,120);});
 try{
- var AP=NATIVE?CAP.registerPlugin('App'):null;
+ var AP=NATIVE?nativePlugin('App'):null;
  if(AP){
   AP.addListener('backButton',function(){
    if(tools.classList.contains('open'))closeTools();
