@@ -6,6 +6,7 @@ import android.content.ContentUris;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
+import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
@@ -21,6 +22,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -268,5 +270,75 @@ public class GalleryPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("path", f.getAbsolutePath());
         call.resolve(r);
+    }
+
+    /** Camera details for a batch of photos: items [{id}]. Rows: [id, make, model, lens, iso, f x100, exposure in microseconds, focal x10, focal in 35mm]. */
+    @PluginMethod
+    public void exif(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                exifNow(call);
+            } catch (Throwable t) {
+                call.reject("exif failed: " + t);
+            }
+        });
+    }
+
+    private void exifNow(PluginCall call) throws Exception {
+        JSArray arr = call.getArray("items");
+        if (arr == null) {
+            call.reject("items missing");
+            return;
+        }
+        List<Callable<JSArray>> jobs = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            final long id = arr.getJSONObject(i).getLong("id");
+            jobs.add(() -> readExif(id));
+        }
+        List<Future<JSArray>> res = pool.invokeAll(jobs);
+        JSArray rows = new JSArray();
+        for (Future<JSArray> fu : res) rows.put(fu.get());
+        JSObject ret = new JSObject();
+        ret.put("rows", rows);
+        call.resolve(ret);
+    }
+
+    private static String clean(String v) {
+        return v == null ? "" : v.trim();
+    }
+
+    private JSArray readExif(long id) {
+        String make = "", model = "", lens = "";
+        int iso = 0, f100 = 0, focal10 = 0, f35 = 0;
+        long expUs = 0;
+        try {
+            Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);
+            try (InputStream in = getContext().getContentResolver().openInputStream(uri)) {
+                if (in != null) {
+                    ExifInterface ex = new ExifInterface(in);
+                    make = clean(ex.getAttribute(ExifInterface.TAG_MAKE));
+                    model = clean(ex.getAttribute(ExifInterface.TAG_MODEL));
+                    lens = clean(ex.getAttribute(ExifInterface.TAG_LENS_MODEL));
+                    iso = ex.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0);
+                    f100 = (int) Math.round(ex.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0) * 100);
+                    expUs = Math.round(ex.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0) * 1000000d);
+                    focal10 = (int) Math.round(ex.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0) * 10);
+                    f35 = ex.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0);
+                }
+            }
+        } catch (Throwable t) {
+            // photo without readable details: leave the row blank
+        }
+        JSArray row = new JSArray();
+        row.put(id);
+        row.put(make);
+        row.put(model);
+        row.put(lens);
+        row.put(iso);
+        row.put(f100);
+        row.put(expUs);
+        row.put(focal10);
+        row.put(f35);
+        return row;
     }
 }
