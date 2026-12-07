@@ -318,8 +318,9 @@ public class GalleryPlugin extends Plugin {
                     ExifInterface ex = new ExifInterface(in);
                     make = clean(ex.getAttribute(ExifInterface.TAG_MAKE));
                     model = clean(ex.getAttribute(ExifInterface.TAG_MODEL));
-                    lens = clean(ex.getAttribute(ExifInterface.TAG_LENS_MODEL));
-                    iso = ex.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0);
+                    lens = clean(ex.getAttribute("LensModel"));
+                    iso = ex.getAttributeInt("PhotographicSensitivity", 0);
+                    if (iso == 0) iso = ex.getAttributeInt(ExifInterface.TAG_ISO_SPEED_RATINGS, 0);
                     f100 = (int) Math.round(ex.getAttributeDouble(ExifInterface.TAG_F_NUMBER, 0) * 100);
                     expUs = Math.round(ex.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0) * 1000000d);
                     focal10 = (int) Math.round(ex.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0) * 10);
