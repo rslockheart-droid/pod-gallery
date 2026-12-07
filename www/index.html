@@ -937,7 +937,7 @@ try{
    if(tools.classList.contains('open'))closeTools();
    else if(S.sel)selClear();
    else if(viewer.classList.contains('open'))vclose();
-   else if(S.tab==='folders'){go(function(){S.tab='timeline';},'back');}
+   else if(S.tab!=='timeline'){go(function(){S.tab='timeline';},'back');}
    else if(S.scope!=='all'){go(function(){S.scope='all';},'back');}
    else if(AP.minimizeApp)AP.minimizeApp();else AP.exitApp();
   });
