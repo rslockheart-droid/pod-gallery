@@ -259,6 +259,7 @@ function mockGallery(){
   list:function(){var cnt={};items.forEach(function(a){cnt[a[2]]=(cnt[a[2]]||0)+1;});return Promise.resolve({items:items,folders:fo.map(function(f){return {id:f[0],name:f[1],path:f[2],count:cnt[f[0]]||0};})});},
   thumbs:function(o){var p={};o.items.forEach(function(it){p[it.id]=draw(it.id,160,107);});return new Promise(function(ok){setTimeout(function(){ok({paths:p});},40);});},
   display:function(o){return Promise.resolve({path:draw(o.id,900,600)});},
+  binList:function(){return Promise.resolve({items:[[9001,Date.now(),1,86400*20],[9002,Date.now(),1,86400*3]]});},
   trash:function(o){return Promise.resolve({done:o.ids});},
   moveTo:function(o){var od={};o.ids.forEach(function(i){od[i]='DCIM/Camera/';});return Promise.resolve({moved:o.ids,olds:od});},
   exif:function(o){var lensL=['','24-70mm f/2.8','50mm f/1.8','70-200mm f/4'],cam=['Sony ILCE-7M3','Pixel Fold','Canon EOS R6'],isos=[100,200,400,800,1600,3200],fs=[180,280,400,560,800],exps=[1000,2000,4000,8000,16667,33333,125000,500000],fl=[240,500,850,1700,2000];return Promise.resolve({rows:o.items.map(function(it){var q=rng(it.id*7);return [it.id,'',cam[Math.floor(q()*3)],lensL[Math.floor(q()*4)],isos[Math.floor(q()*6)],fs[Math.floor(q()*5)],exps[Math.floor(q()*8)],fl[Math.floor(q()*5)],0];})});}
@@ -284,7 +285,7 @@ var ACT_H={flt:'select',grp:'select',fltclear:'soft',tab:'nav',openfolder:'press
 document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.getAttribute('data-act');lg('ACT',a+(b.getAttribute('data-v')&&a!=='openfolder'&&a!=='sidefolder'?' '+b.getAttribute('data-v'):''));if(ACT_H[a]&&!(a==='cols'&&Date.now()-holdAt<700))buzz(ACT_H[a]);},true);
 
 /* ---------- state and data ---------- */
-var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,tseg:'log',group:'date',flt:{},idx:null};
+var S={tab:'timeline',scope:'all',cols:0,wide:false,access:'unknown',loading:false,error:'',mv:false,sel:false,BIN:null,BINSEL:{},tseg:'log',group:'date',flt:{},idx:null};
 var GRIDS={},gio=null;var photos=[],folders={},THUMB={},DISP={},req={},want={},busy=0,io=null,foldersCache=null;
 function foldersList(){return Object.keys(folders).map(function(k){return folders[k];}).sort(function(a,b){return b.count-a.count;});}
 function loadPhotos(quiet){
@@ -348,6 +349,36 @@ function doDelete(){
   loadPhotos(true).then(function(){renderAll(true);});
   showUndo(d.length+' IN THE BIN · 30 DAYS',function(){call('trash',{ids:d,trash:false}).then(function(){loadPhotos(true).then(function(){renderAll(true);toast('RESTORED');buzz('restore');});}).catch(function(e){lg('ERR','restore: '+(e&&e.message?e.message:e));toast('COULD NOT RESTORE');});});
  }).catch(function(e){lg('ERR','bin: '+(e&&e.message?e.message:e));toast('COULD NOT DELETE · SEE THE PROBLEM LOG');buzz('nope');});
+}
+
+function binHTML(){
+ var h='<div class="note" style="padding-top:10px">DELETED PHOTOS STAY IN ANDROID’S BIN FOR 30 DAYS, THEN ANDROID EMPTIES IT. TAP PHOTOS TO CHOOSE THEM.</div>';
+ if(!S.BIN)return h+'<div class="note" style="padding-top:12px">READING THE BIN…</div>';
+ if(!S.BIN.length)return h+'<div class="note" style="padding-top:12px">THE BIN IS EMPTY.</div>';
+ var n=Object.keys(S.BINSEL).length;
+ h+='<div class="grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:12px">'+S.BIN.map(function(r){var d=Math.ceil(r[3]/86400);return '<button class="tile'+(S.BINSEL[r[0]]?' sel':'')+'" data-bin="'+r[0]+'" aria-label="Photo in bin" style="'+(THUMB['b'+r[0]]?'background-image:url(&quot;'+THUMB['b'+r[0]]+'&quot;)':'')+'"><span style="position:absolute;left:3px;bottom:3px;background:var(--tx);color:var(--bg);font-size:9px;padding:1px 4px;letter-spacing:.08em">'+d+'D</span></button>';}).join('')+'</div>';
+ h+='<div class="selbar" style="padding:14px 0 0"><button class="chip go" data-act="binrestore">RESTORE '+(n||'ALL')+'</button><button class="chip del" data-act="binforever">DELETE '+(n||'ALL')+' FOREVER</button></div>';
+ return h;
+}
+function binLoad(){
+ S.BIN=null;S.BINSEL={};
+ call('binList').then(function(r){
+  S.BIN=r.items||[];if(S.mv===false&&S.tseg==='bin')refreshTools();
+  var need=S.BIN.filter(function(x){return !THUMB['b'+x[0]];}).slice(0,60);
+  if(need.length)call('thumbs',{items:need.map(function(x){return {id:x[0],mod:x[2]};}),size:160}).then(function(t){need.forEach(function(x){if(t.paths&&t.paths[x[0]])THUMB['b'+x[0]]=src(t.paths[x[0]]);});if(S.tseg==='bin'&&tools.classList.contains('open'))refreshTools();}).catch(function(){});
+  if(S.tseg==='bin'&&tools.classList.contains('open'))refreshTools();
+ }).catch(function(e){S.BIN=[];lg('ERR','bin list: '+(e&&e.message?e.message:e));if(S.tseg==='bin')refreshTools();});
+}
+function binAct(forever){
+ var sel=Object.keys(S.BINSEL).map(Number),ids=sel.length?sel:(S.BIN||[]).map(function(r){return r[0];});
+ if(!ids.length)return;
+ if(forever&&!binAct.ok){binAct.ok=ids.length;toast('TAP AGAIN TO DELETE '+ids.length+' FOR GOOD');setTimeout(function(){binAct.ok=0;},4000);buzz('nope');return;}
+ binAct.ok=0;
+ call('trash',{ids:ids,trash:false,forever:!!forever}).then(function(r){
+  var d=r.done||[];if(!d.length){toast('NOT DONE · ANDROID WAS NOT ALLOWED');buzz('nope');return;}
+  buzz(forever?'confirm':'restore');toast(forever?d.length+' DELETED FOR GOOD':d.length+' RESTORED');
+  loadPhotos(true).then(function(){renderAll(true);});binLoad();
+ }).catch(function(e){lg('ERR','bin action: '+(e&&e.message?e.message:e));toast('COULD NOT DO THAT · SEE THE PROBLEM LOG');});
 }
 function showUndo(text,fn){var u=$('undo');$('undot').textContent=text;u.classList.add('show');showUndo.fn=fn;clearTimeout(showUndo.tm);showUndo.tm=setTimeout(function(){u.classList.remove('show');showUndo.fn=null;},10000);}
 function hideUndo(){clearTimeout(showUndo.tm);$('undo').classList.remove('show');showUndo.fn=null;}
@@ -688,8 +719,9 @@ document.addEventListener('keydown',function(e){if(!viewer.classList.contains('o
 
 /* ---------- tools card: problem log and haptics test ---------- */
 function toolsHTML(){
- var h='<div class="shh"><h2>TOOLS</h2><button data-act="toolsclose">CLOSE</button></div><div class="chips" style="margin:12px 0 4px"><button class="chip'+(S.tseg==='log'?' on':'')+'" data-act="tseg" data-v="log">PROBLEM LOG</button><button class="chip'+(S.tseg==='hap'?' on':'')+'" data-act="tseg" data-v="hap">HAPTICS</button><button class="chip'+(S.tseg==='bg'?' on':'')+'" data-act="tseg" data-v="bg">BACKGROUND</button></div>';
- if(S.tseg==='bg'){
+ var h='<div class="shh"><h2>TOOLS</h2><button data-act="toolsclose">CLOSE</button></div><div class="chips" style="margin:12px 0 4px"><button class="chip'+(S.tseg==='log'?' on':'')+'" data-act="tseg" data-v="log">PROBLEM LOG</button><button class="chip'+(S.tseg==='hap'?' on':'')+'" data-act="tseg" data-v="hap">HAPTICS</button><button class="chip'+(S.tseg==='bg'?' on':'')+'" data-act="tseg" data-v="bg">BACKGROUND</button><button class="chip'+(S.tseg==='bin'?' on':'')+'" data-act="tseg" data-v="bin">BIN</button></div>';
+ if(S.tseg==='bin'){h+=binHTML();
+ }else if(S.tseg==='bg'){
   h+='<div class="note" style="padding-top:10px">PICK THE LINES BEHIND THE GALLERY. SAVED AT ONCE.</div><div class="bgs">'+['A','B','C','D','N'].map(function(k){return '<button class="bgt'+(BGKEY===k?' on':'')+'" data-bg="'+k+'"><span class="bgp" style="background-image:'+bgUrl(k).replace(/"/g,'&quot;')+'"></span><span class="bgn">'+(k==='N'?'PLAIN':BGNAMES[k].toUpperCase())+'</span></button>';}).join('')+'</div>';
  }else if(S.tseg==='log'){
   h+='<div class="note" style="padding-top:10px">THE GALLERY QUIETLY NOTES ERRORS AND WHICH BUTTONS YOU PRESSED, NEVER YOUR PHOTOS’ NAMES. NOTHING IS SENT ANYWHERE. IF SOMETHING GOES WRONG: ADD A NOTE, PRESS COPY LOG, AND PASTE IT TO CLAUDE.</div>';
@@ -704,10 +736,11 @@ function toolsHTML(){
  h+='<div class="note" style="margin-top:14px">POD GALLERY MODULE · VERSION '+esc(VERSION)+'</div>';
  return h;
 }
-function openTools(){S.mv=false;tools.innerHTML=toolsHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');}
+function openTools(){S.mv=false;if(S.tseg==='bin')binLoad();tools.innerHTML=toolsHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');}
 function closeTools(){if(!tools.classList.contains('open')||tools.classList.contains('closing'))return;if(reduced()){tools.classList.remove('open');dim.classList.remove('open');return;}tools.classList.add('closing');dim.classList.add('closing');setTimeout(function(){tools.classList.remove('open','closing');dim.classList.remove('open','closing');},230);}
 function refreshTools(){var sc=tools.scrollTop;tools.innerHTML=S.mv==='det'?detHTML():S.mv?moveHTML():toolsHTML();tools.scrollTop=sc;}
 tools.addEventListener('click',function(e){
+ var bt=e.target.closest('[data-bin]');if(bt){var bi=bt.getAttribute('data-bin');if(S.BINSEL[bi])delete S.BINSEL[bi];else S.BINSEL[bi]=1;buzz('select');refreshTools();return;}
  var p=e.target.closest('[data-hplay]'),l=e.target.closest('[data-hl]'),bgb=e.target.closest('[data-bg]');
  if(bgb){var kk=bgb.getAttribute('data-bg');try{localStorage.setItem('podgal.bg',kk);}catch(x){}applyBg(kk);refreshTools();buzz('select');lg('ACT','background '+kk);return;}
  if(p){buzz(p.getAttribute('data-hplay'));}
@@ -754,7 +787,9 @@ document.addEventListener('click',function(e){
   case 'undo':{var fn=showUndo.fn;hideUndo();if(fn)fn();break;}
   case 'opentools':openTools();break;
   case 'toolsclose':closeTools();break;
-  case 'tseg':S.tseg=v;refreshTools();break;
+  case 'tseg':S.tseg=v;if(v==='bin')binLoad();refreshTools();break;
+  case 'binrestore':binAct(false);break;
+  case 'binforever':binAct(true);break;
   case 'addnote':{var inp=$('noteinp');if(inp&&inp.value.trim()){lg('NOTE',inp.value.trim());inp.value='';refreshTools();toast('NOTE ADDED TO THE LOG');}else toast('TYPE A LINE FIRST');break;}
   case 'copylog':copyText(logText()).then(function(){toast('LOG COPIED. PASTE IT TO CLAUDE');}).catch(function(){var lb=$('logbox');if(lb){lb.focus();lb.select();}toast('SELECT ALL AND COPY BY HAND');});break;
   case 'clearlog':LOG=[];saveLog();refreshTools();toast('LOG CLEARED');break;

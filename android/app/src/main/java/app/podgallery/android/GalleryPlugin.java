@@ -14,6 +14,7 @@ import android.graphics.ImageDecoder;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Size;
 import com.getcapacitor.JSArray;
@@ -512,6 +513,7 @@ public class GalleryPlugin extends Plugin {
         }
         JSArray ids = call.getArray("ids");
         boolean on = call.getBoolean("trash", true);
+        boolean forever = call.getBoolean("forever", false);
         if (ids == null) {
             call.reject("Bad request");
             return;
@@ -527,7 +529,7 @@ public class GalleryPlugin extends Plugin {
         for (int i = 0; i < ids.length(); i++) {
             long id = ids.getLong(i);
             Uri u = ContentUris.withAppendedId(base, id);
-            if (setTrashed(u, on)) done.put(id);
+            if (!forever && setTrashed(u, on)) done.put(id);
             else { wait.add(u); waitIds.add(id); }
         }
         if (wait.isEmpty()) {
@@ -536,7 +538,9 @@ public class GalleryPlugin extends Plugin {
             call.resolve(r);
             return;
         }
-        PendingIntent pi = MediaStore.createTrashRequest(getContext().getContentResolver(), wait, on);
+        PendingIntent pi = forever
+            ? MediaStore.createDeleteRequest(getContext().getContentResolver(), wait)
+            : MediaStore.createTrashRequest(getContext().getContentResolver(), wait, on);
         trashCall = call;
         trashWait = wait;
         trashWaitIds = waitIds;
@@ -571,6 +575,47 @@ public class GalleryPlugin extends Plugin {
                 c.resolve(r);
             } catch (Throwable t) {
                 c.reject("bin failed: " + t);
+            }
+        });
+    }
+
+    /** Photos in Android's bin: [id, time ms, modified s, seconds left before Android empties it]. */
+    @PluginMethod
+    public void binList(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                if (Build.VERSION.SDK_INT < 30) {
+                    JSObject r = new JSObject();
+                    r.put("items", new JSArray());
+                    call.resolve(r);
+                    return;
+                }
+                Uri uri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
+                Bundle b = new Bundle();
+                b.putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY);
+                b.putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, MediaStore.Images.Media.DATE_EXPIRES + " ASC");
+                String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_MODIFIED, MediaStore.MediaColumns.DATE_EXPIRES };
+                JSArray items = new JSArray();
+                long now = System.currentTimeMillis() / 1000L;
+                try (Cursor c = getContext().getContentResolver().query(uri, proj, b, null)) {
+                    if (c != null) {
+                        while (c.moveToNext()) {
+                            JSArray row = new JSArray();
+                            long taken = c.getLong(1);
+                            long mod = c.getLong(2);
+                            row.put(c.getLong(0));
+                            row.put(taken > 0 ? taken : mod * 1000L);
+                            row.put(mod);
+                            row.put(Math.max(0, c.getLong(3) - now));
+                            items.put(row);
+                        }
+                    }
+                }
+                JSObject r = new JSObject();
+                r.put("items", items);
+                call.resolve(r);
+            } catch (Throwable t) {
+                call.reject("bin list failed: " + t);
             }
         });
     }
