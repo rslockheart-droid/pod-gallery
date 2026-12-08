@@ -35,6 +35,7 @@
 
     <!-- The gallery never uses the internet. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Reading photos: Android 13 and newer ask for READ_MEDIA_IMAGES, older ones for READ_EXTERNAL_STORAGE. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

@@ -806,4 +806,75 @@ public class GalleryPlugin extends Plugin {
             call.reject("share failed: " + t);
         }
     }
+
+    /** The untouched original file for the viewer: copied as is (no re-encoding) when the phone's browser can show its type. */
+    @PluginMethod
+    public void original(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                Long id = call.getLong("id");
+                Long mod = call.getLong("mod", 0L);
+                if (id == null) { call.reject("id missing"); return; }
+                Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);
+                String mime = getContext().getContentResolver().getType(uri);
+                String ext = null;
+                if ("image/jpeg".equals(mime)) ext = ".jpg";
+                else if ("image/png".equals(mime)) ext = ".png";
+                else if ("image/webp".equals(mime)) ext = ".webp";
+                else if ("image/avif".equals(mime)) ext = ".avif";
+                if (ext == null) { call.reject("type not shown directly"); return; }
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (java.io.InputStream in = getContext().getContentResolver().openInputStream(uri)) {
+                    android.graphics.BitmapFactory.decodeStream(in, null, o);
+                }
+                if (o.outWidth > 0 && (long) o.outWidth * o.outHeight > 60000000L) { call.reject("too large to show directly"); return; }
+                File dir = new File(getContext().getCacheDir(), "gal");
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, "orig_" + id + "_" + mod + ext);
+                if (!f.exists()) {
+                    File tmp = new File(dir, f.getName() + ".tmp");
+                    try (java.io.InputStream in = getContext().getContentResolver().openInputStream(uri); FileOutputStream fo = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                    }
+                    if (!tmp.renameTo(f)) { call.reject("could not copy"); return; }
+                    File[] all = dir.listFiles((d, name) -> name.startsWith("orig_") && !name.endsWith(".tmp"));
+                    if (all != null && all.length > 40) {
+                        java.util.Arrays.sort(all, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+                        for (int i = 0; i < all.length - 40; i++) all[i].delete();
+                    }
+                }
+                f.setLastModified(System.currentTimeMillis());
+                JSObject r = new JSObject();
+                r.put("path", f.getAbsolutePath());
+                call.resolve(r);
+            } catch (Throwable t) {
+                call.reject("original failed: " + t);
+            }
+        });
+    }
+
+    /** Set a photo as the phone's wallpaper. which: 1 home screen, 2 lock screen, 3 both. */
+    @PluginMethod
+    public void setWallpaper(final PluginCall call) {
+        calls.execute(() -> {
+            try {
+                Long id = call.getLong("id");
+                int which = call.getInt("which", 3);
+                if (id == null) { call.reject("id missing"); return; }
+                Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);
+                android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(getContext());
+                try (java.io.InputStream in = getContext().getContentResolver().openInputStream(uri)) {
+                    int flags = (which & 1) != 0 ? android.app.WallpaperManager.FLAG_SYSTEM : 0;
+                    if ((which & 2) != 0) flags |= android.app.WallpaperManager.FLAG_LOCK;
+                    wm.setStream(in, null, true, flags);
+                }
+                call.resolve();
+            } catch (Throwable t) {
+                call.reject("wallpaper failed: " + t);
+            }
+        });
+    }
 }
