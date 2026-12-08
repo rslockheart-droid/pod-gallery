@@ -265,12 +265,13 @@ public class GalleryPlugin extends Plugin {
         Long id = call.getLong("id");
         Long mod = call.getLong("mod", 0L);
         int size = call.getInt("size", 2048);
+        int quality = call.getInt("quality", 90);
         if (id == null) {
             call.reject("id missing");
             return;
         }
         File f = cacheFile(id, mod, size);
-        if (!f.exists() && !make(id, size, 90, f)) {
+        if (!f.exists() && !make(id, size, quality, f)) {
             call.reject("could not open this photo");
             return;
         }
