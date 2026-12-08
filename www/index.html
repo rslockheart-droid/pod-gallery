@@ -108,6 +108,7 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 body.vopen #hint.on{position:absolute;left:0;right:0;bottom:0;z-index:60;background:#1d1b15;color:#E8E3CF;border-top:1px dotted #6d6a58}
 .vtop button{border:1px solid #6d6a58;background:none;color:#E8E3CF;height:34px;padding:0 14px;font-size:11px;letter-spacing:.2em}
 #vstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative;overflow:hidden}
+#vimgL,#vimgR{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none;will-change:transform;transform:translateX(100%);visibility:hidden}
 #vimg{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;transform-origin:50% 50%;will-change:transform}
 .vnav{position:absolute;top:50%;margin-top:-26px;width:44px;height:52px;border:1px solid #6d6a58;background:rgba(29,27,21,.6);color:#E8E3CF;font-size:24px;display:none;z-index:2}
 #viewer.wide .vnav{display:block}
@@ -122,8 +123,8 @@ body.vopen #hint.on{position:absolute;left:0;right:0;bottom:0;z-index:60;backgro
 @keyframes inR{from{transform:translateX(24px)}to{transform:none}}
 @keyframes inL{from{transform:translateX(-24px)}to{transform:none}}
 @keyframes hideThenShow{0%,35%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
-@keyframes capIn{from{transform:translateX(100%);opacity:.3}to{transform:none;opacity:1}}
-@keyframes capOut{from{transform:none;opacity:1}to{transform:translateX(100%);opacity:.3}}
+@keyframes capIn{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+@keyframes capOut{from{transform:none;opacity:1}to{transform:scale(.96);opacity:0}}
 @keyframes toolsUp{from{transform:translateY(100%)}to{transform:none}}
 @keyframes toolsDown{from{transform:none}to{transform:translateY(100%)}}
 @keyframes bdIn{from{opacity:0}to{opacity:1}}
@@ -157,7 +158,7 @@ main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
 .chip,.dashbtn,.sq,.row,.big,.bar button,.tabs button{transition:background-color .25s ease,color .25s ease,transform .12s ease}
 .chip:active,.dashbtn:active,.sq:active,.row:active,.bar button:active,.tabs button:active{background:var(--tx);color:var(--bg)}
 .big:active{transform:scale(.98)}
-#viewer.open{animation:capIn .3s ease}
+#viewer.open{animation:capIn .22s cubic-bezier(.2,.8,.2,1)}
 #viewer.closing{display:flex;animation:capOut .24s ease-in forwards}
 #tools.open{animation:toolsUp .3s ease}
 #tools.closing{display:block;animation:toolsDown .22s ease-in forwards}
@@ -217,7 +218,7 @@ body.selmode .tile::after{content:"";position:absolute;left:6px;top:6px;width:20
  <div id="viewer">
   <div class="vtop"><button data-act="vclose">CLOSE</button><span class="vr"><span id="vcount"></span><button data-act="vmenu" class="vsq" aria-label="Menu"><svg width="14" height="14" viewBox="0 0 14 14" fill="#E8E3CF"><rect x="1" y="1" width="3.5" height="3.5"/><rect x="9.5" y="1" width="3.5" height="3.5"/><rect x="1" y="9.5" width="3.5" height="3.5"/><rect x="9.5" y="9.5" width="3.5" height="3.5"/><rect x="5.25" y="5.25" width="3.5" height="3.5"/></svg></button></span></div>
   <div id="vdd"><button data-act="vshare">SHARE</button><button data-act="vmove">MOVE</button><button data-act="vdel">DELETE</button><button data-act="vdet">DETAILS</button><button data-act="vwall">SET AS BACKGROUND</button></div>
-  <div id="vstage"><img id="vimg" alt=""><button class="vnav p" data-act="vprev" aria-label="Previous">&lsaquo;</button><button class="vnav n" data-act="vnext" aria-label="Next">&rsaquo;</button></div>
+  <div id="vstage"><img id="vimgL" class="vnb" alt=""><img id="vimgR" class="vnb" alt=""><img id="vimg" alt=""><button class="vnav p" data-act="vprev" aria-label="Previous">&lsaquo;</button><button class="vnav n" data-act="vnext" aria-label="Next">&rsaquo;</button></div>
   <div class="vinfo" id="vinfo"></div>
  </div>
 </div>
@@ -644,7 +645,7 @@ function helpNow(){
   if(S.mv)return ['PICK A FOLDER, OR NAME A NEW ONE'];
   return S.tseg==='bin'?['TAP PHOTOS TO CHOOSE THEM · RESTORE OR DELETE FOR GOOD']:S.tseg==='bg'?['PICK THE LINES BEHIND THE GALLERY · SAVED AT ONCE']:S.tseg==='hap'?['TAP PLAY TO FEEL EACH BUZZ · WEAKER OR STRONGER']:['COPY THE LOG TO SEND IT · NOTHING LEAVES THE PHONE'];
  }
- if(viewer.classList.contains('open'))return ['PINCH OR DOUBLE-TAP TO ZOOM · SWIPE FOR THE NEXT PHOTO','THE SQUARE TOP RIGHT: SHARE, MOVE, DELETE, DETAILS, BACKGROUND','TAP THE PHOTO TO HIDE OR SHOW THE BUTTONS'];
+ if(viewer.classList.contains('open'))return ['PINCH OR DOUBLE-TAP TO ZOOM · SWIPE SIDEWAYS FOR THE NEXT PHOTO · DRAG DOWN TO CLOSE','THE SQUARE TOP RIGHT: SHARE, MOVE, DELETE, DETAILS, BACKGROUND','TAP THE PHOTO TO HIDE OR SHOW THE BUTTONS'];
  var l;
  if(S.tab==='folders')l=['TAP A FOLDER TO OPEN IT · BACK RETURNS HERE','HOLD A FOLDER TO SELECT · THEN HIDE, RENAME OR DELETE','VIEW TOGETHER MIXES CHOSEN FOLDERS BY DATE','HOLD THE CORNER SQUARE FOR TOOLS'];
  else if(S.tab==='colours')l=['TAP A GROUP TO OPEN IT','FOLDER AND MONTH CHIPS NARROW THE GROUPS'];
@@ -845,6 +846,15 @@ function openViewer(id,lst){
  V.list=lst||visible();V.i=0;for(var k=0;k<V.list.length;k++)if(V.list[k].id===id)V.i=k;
  viewer.classList.remove('closing');viewer.classList.add('open');viewer.classList.remove('hide');showV();
 }
+function nbSrc(q){return q?(FULL[q.id]||DISP[q.id]||MID[q.id]||THUMB[q.id]||''):'';}
+function setNb(){var L=$('vimgL'),R=$('vimgR'),a=nbSrc(V.list[V.i-1]),b=nbSrc(V.list[V.i+1]);if(a){if(L.getAttribute('src')!==a)L.src=a;}else L.removeAttribute('src');if(b){if(R.getAttribute('src')!==b)R.src=b;}else R.removeAttribute('src');posNb(0,false);}
+function posNb(dx,anim,dur){var st=$('vstage'),W=st.clientWidth||400,L=$('vimgL'),R=$('vimgR'),img=$('vimg'),t=anim?'transform '+(dur||.26)+'s cubic-bezier(.2,.8,.2,1)':'none';
+ [L,R,img].forEach(function(e){e.style.transition=t;});
+ L.style.visibility=(dx>0&&L.getAttribute('src'))?'visible':'hidden';R.style.visibility=(dx<0&&R.getAttribute('src'))?'visible':'hidden';
+ L.style.transform='translateX('+(dx-W)+'px)';R.style.transform='translateX('+(dx+W)+'px)';img.style.transform=dx?'translateX('+dx+'px)':'none';}
+function vslide(dir){if(V.busy)return;var n=V.i+dir;if(n<0||n>=V.list.length){buzz('nope');posNb(0,true,.18);return;}
+ if(reduced()){vgo(dir);return;}V.busy=true;var W=$('vstage').clientWidth||400;posNb(-dir*W,true);buzz('tick');
+ setTimeout(function(){V.i=n;V.busy=false;posNb(0,false);showV();},240);}
 function bn(p){return String(p||'').split('/').pop();}
 function vq(tok,t){if(tok!==V.tok)return;var e=$('vq');if(e)e.textContent=t;}
 function showV(){
@@ -858,7 +868,9 @@ function showV(){
   if(!MID[p.id])call('display',{id:+p.id,mod:p.m,size:1280,quality:92}).then(function(r){MID[p.id]=src(r.path);if(tok===V.tok&&!DISP[p.id]){img.src=MID[p.id];vq(tok,'PREVIEW · '+bn(r.path)+' · LOADING THE ORIGINAL');}}).catch(function(){});
   call('original',{id:+p.id,mod:p.m}).then(function(r){DISP[p.id]=FULL[p.id]=src(r.path);if(tok===V.tok){img.src=DISP[p.id];vq(tok,'ORIGINAL · '+bn(r.path));}}).catch(function(er){lg('ERR','original failed: '+(er&&er.message||er));vq(tok,'ORIGINAL FAILED · SHOWING A LARGE COPY');
    call('display',{id:+p.id,mod:p.m,size:4096,quality:98}).then(function(r){DISP[p.id]=src(r.path);if(tok===V.tok){img.src=DISP[p.id];vq(tok,'LARGE COPY · '+bn(r.path));}}).catch(function(){});});}
- [1,-1].forEach(function(d2){var q=V.list[V.i+d2];if(q&&!DISP[q.id]&&!MID[q.id])call('display',{id:+q.id,mod:q.m,size:1280,quality:92}).then(function(r){MID[q.id]=src(r.path);}).catch(function(){});});
+ setNb();
+ [1,-1].forEach(function(d2){var q=V.list[V.i+d2];if(!q)return;if(!DISP[q.id]&&!MID[q.id])call('display',{id:+q.id,mod:q.m,size:1280,quality:92}).then(function(r){MID[q.id]=src(r.path);setNb();}).catch(function(){});
+  if(!FULL[q.id]&&!FULL['n'+q.id]){FULL['n'+q.id]=1;call('original',{id:+q.id,mod:q.m}).then(function(r){DISP[q.id]=FULL[q.id]=src(r.path);setNb();}).catch(function(){delete FULL['n'+q.id];});}});
 }
 function vgo(d){var n=V.i+d;if(n<0||n>=V.list.length){buzz('nope');return false;}V.i=n;showV();buzz('tick');return true;}
 function vclose(){if(!viewer.classList.contains('open')||viewer.classList.contains('closing'))return;if(reduced()){viewer.classList.remove('open');return;}viewer.classList.add('closing');setTimeout(function(){viewer.classList.remove('open','closing');},240);}
@@ -881,7 +893,7 @@ function zAt(px,py,s2){var st=$('vstage'),b=st.getBoundingClientRect(),cx=b.left
    var s2=Math.max(.8,Math.min(8,pinch.s*d/pinch.d)),k=s2/pinch.s;Z.x=(mx-cx)-k*(pinch.mx-cx-pinch.x);Z.y=(my-cy)-k*(pinch.my-cy-pinch.y);Z.s=s2;if(s2>1)zClamp();zApply(false);if(Z.s>1.05)zFull();return;}
   if(!down)return;dx=e.clientX-sx;dy=e.clientY-sy;if(Math.abs(dx)>8||Math.abs(dy)>8)moved=true;
   if(Z.s>1.02){Z.x=zx0+(e.clientX-px0);Z.y=zy0+(e.clientY-py0);zClamp();zApply(false);return;}
-  var img=$('vimg');img.style.transition='none';if(Math.abs(dx)>=Math.abs(dy))img.style.transform='translateX('+dx+'px)';else img.style.transform='translateY('+Math.max(0,dy)+'px) scale('+(1-Math.min(.3,Math.abs(dy)/900))+')';});
+  var img=$('vimg');img.style.transition='none';if(Math.abs(dx)>=Math.abs(dy)){var ex=((dx>0&&!V.list[V.i-1])||(dx<0&&!V.list[V.i+1]))?dx*.35:dx;posNb(ex,false);}else img.style.transform='translateY('+Math.max(0,dy)+'px) scale('+(1-Math.min(.3,Math.abs(dy)/900))+')';});
  function end(e){var had=!!P[e.pointerId];delete P[e.pointerId];
   if(pinch){if(!two()){pinch=null;if(Z.s<1.05){Z.s=1;Z.x=0;Z.y=0;zApply(true);}else{zClamp();zApply(true);}down=false;}return;}
   if(!down||!had)return;down=false;var img=$('vimg');
@@ -890,9 +902,9 @@ function zAt(px,py,s2){var st=$('vstage'),b=st.getBoundingClientRect(),cx=b.left
     if(Z.s>1.05){Z.s=1;Z.x=0;Z.y=0;}else{zAt(e.clientX,e.clientY,3);zFull();}zApply(true);buzz('soft');return;}
    lastTap=now;lx=e.clientX;ly=e.clientY;clearTimeout(tapT);tapT=setTimeout(function(){var dd=$('vdd');if(dd.classList.contains('open'))dd.classList.remove('open');else viewer.classList.toggle('hide');},300);return;}
   if(Z.s>1.02){zClamp();zApply(true);return;}
-  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)){if(!vgo(dx<0?1:-1)){img.style.transition='transform .15s';img.style.transform='none';}}
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)){var dd0=dx<0?1:-1,W0=$('vstage').clientWidth||400;if(V.list[V.i+dd0]&&!reduced()&&!V.busy){V.busy=true;posNb(dx<0?-W0:W0,true,.2);buzz('tick');(function(n){setTimeout(function(){V.i=n;V.busy=false;posNb(0,false);showV();},200);})(V.i+dd0);}else if(!V.list[V.i+dd0]){buzz('nope');posNb(0,true,.2);}else vgo(dd0);}
   else if(dy>110&&Math.abs(dy)>Math.abs(dx)){buzz('soft');vclose();}
-  else{img.style.transition='transform .15s';img.style.transform='none';}}
+  else{if(Math.abs(dx)>Math.abs(dy))posNb(0,true,.2);else{img.style.transition='transform .15s';img.style.transform='none';}}}
  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
 })();
 document.addEventListener('keydown',function(e){if(!viewer.classList.contains('open'))return;if(e.key==='ArrowRight')vgo(1);else if(e.key==='ArrowLeft')vgo(-1);else if(e.key==='Escape')vclose();});
@@ -1021,8 +1033,8 @@ document.addEventListener('click',function(e){
    else doDelete();break;}
   case 'wallset':{var wp=V.list[V.i];if(!wp)break;var wh=+v;S.mv=false;closeTools();toast('SETTING BACKGROUND…');call('setWallpaper',{id:+wp.id,which:wh}).then(function(){buzz('confirm');toast(wh===1?'HOME SCREEN SET':wh===2?'LOCK SCREEN SET':'HOME AND LOCK SCREEN SET');}).catch(function(e){lg('ERR','wallpaper: '+(e&&e.message?e.message:e));toast('COULD NOT SET BACKGROUND · SEE THE PROBLEM LOG');buzz('nope');});break;}
   case 'vclose':$('vdd').classList.remove('open');vclose();break;
-  case 'vprev':vgo(-1);break;
-  case 'vnext':vgo(1);break;
+  case 'vprev':vslide(-1);break;
+  case 'vnext':vslide(1);break;
   case 'moveopen':if(!selCount())break;S.mv='move';tools.innerHTML=moveHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;
   case 'selall':{var vl=visible();if(selCount()>=vl.length)SEL={};else vl.forEach(function(p){SEL[p.id]=1;});S.sel=selCount()>0;main.querySelectorAll('.tile').forEach(function(t){t.classList.toggle('sel',!!SEL[t.getAttribute('data-id')]);});selChanged();break;}
   case 'seldet':S.mv='det';tools.innerHTML=detHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;
