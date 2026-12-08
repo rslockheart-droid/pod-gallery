@@ -52,6 +52,9 @@ h1{margin:0;font-size:22px;font-weight:500;letter-spacing:.26em}
 #scrub{position:absolute;right:4px;top:8px;display:flex;flex-direction:column;align-items:center;border-left:1px solid var(--ln);padding-left:2px;z-index:2;touch-action:none;width:30px}
 #scrub button{flex:1 1 auto;max-height:72px;min-height:0;border:0;background:none;font-size:9px;letter-spacing:.14em;color:var(--mu);writing-mode:vertical-rl;padding:4px;display:flex;align-items:center;justify-content:center}
 #scrub.drag button{opacity:.25}
+#scrub .ysep{display:block;flex:none;width:100%;border-top:1px dotted var(--mu);margin:4px 0}
+#scrub button.yr{flex:none;max-height:none;font-size:10px;font-weight:500;letter-spacing:.1em;color:var(--tx);padding:8px 4px}
+#scrub button.yr.on{background:var(--tx);color:var(--pn)}
 #wave{position:absolute;right:0;top:0;bottom:0;width:90px;pointer-events:none;z-index:6;overflow:hidden}
 .wchip{position:absolute;right:0;height:38px;min-width:58px;padding:0 14px;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:.2em;background:var(--pn);border:1px solid var(--ln);border-right:0;color:var(--tx);transition:transform .09s ease-out;white-space:nowrap}
 .wchip.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
@@ -638,7 +641,7 @@ function helpNow(){
  if(S.tab==='folders')l=['TAP A FOLDER TO OPEN IT','HOLD A FOLDER TO SELECT · THEN HIDE, RENAME OR DELETE','VIEW TOGETHER MIXES CHOSEN FOLDERS BY DATE','HOLD THE CORNER SQUARE FOR TOOLS'];
  else if(S.tab==='colours')l=['TAP A GROUP TO OPEN IT','FOLDER AND MONTH CHIPS NARROW THE GROUPS'];
  else if(S.tab==='filter')l=['TAP SETTINGS TO NARROW THE GRID','SORT BY ANYTHING UNDER SORT BY'];
- else l=['TAP TO OPEN · HOLD A PHOTO TO SELECT','TAP A DATE WHILE SELECTING TO PICK THE DAY','DRAG THE RIGHT EDGE TO JUMP BETWEEN MONTHS','HOLD THE CORNER SQUARE FOR TOOLS'];
+ else l=['TAP TO OPEN · HOLD A PHOTO TO SELECT','TAP A DATE WHILE SELECTING TO PICK THE DAY','SLIDE ON THE RIGHT EDGE TO SCRUB MONTHS · TAP A YEAR TO OPEN IT','HOLD THE CORNER SQUARE FOR TOOLS'];
  return l;
 }
 function progTxt(){return S.idx?'READING PHOTO DETAILS '+S.idx.done+' / '+S.idx.total:S.cidx?'READING COLOURS '+S.cidx.done+' / '+S.cidx.total:'';}
@@ -758,13 +761,26 @@ function scrubHTML(){
  if(S.group!=='date'){var gl=(S.glabels||[]).slice(0,14);if(gl.length<2)return '';return '<div id="scrub">'+gl.map(function(k,i){return '<button data-act="jump" data-v="g'+i+'">'+esc(k.replace(/^(ISO |F\/)/,'').replace(/ (AND|MM|S)\b.*$/,'').slice(0,7))+'</button>';}).join('')+'</div>';}
  var seen={},ms=[];visible().forEach(function(p){var k=monKey(p.t);if(!seen[k]){seen[k]=1;ms.push(k);}});
  if(ms.length<2)return '';
- return '<div id="scrub">'+ms.map(function(k){return '<button data-act="jump" data-v="'+k+'">'+MON[+k.split('-')[1]-1]+'</button>';}).join('')+'</div>';
+ var ys=[];ms.forEach(function(k){var y=k.split('-')[0];if(ys.indexOf(y)<0)ys.push(y);});
+ if(ys.length<2)return '<div id="scrub">'+ms.map(function(k){return '<button data-act="jump" data-v="'+k+'">'+MON[+k.split('-')[1]-1]+'</button>';}).join('')+'</div>';
+ ys.sort(function(a,b){return b-a;});
+ if(ys.indexOf(S.scrubYear)<0)S.scrubYear=ys[0];
+ var mm=ms.filter(function(k){return k.split('-')[0]===S.scrubYear;});
+ return '<div id="scrub">'+mm.map(function(k){return '<button data-act="jump" data-v="'+k+'">'+MON[+k.split('-')[1]-1]+'</button>';}).join('')+'<span class="ysep"></span>'+ys.map(function(y){return '<button class="yr'+(y===S.scrubYear?' on':'')+'" data-act="year" data-v="'+y+'">'+y+'</button>';}).join('')+'</div>';
 }
 function placeScrub(){
  var old=col_.querySelectorAll('#scrub');for(var i=0;i<old.length;i++)old[i].parentNode.removeChild(old[i]);
  var h=scrubHTML();if(h){var d=document.createElement('div');d.innerHTML=h;var s=d.firstChild;s.style.top=(main.offsetTop+8)+'px';s.style.height=Math.max(60,main.clientHeight-16)+'px';col_.appendChild(s);}
  main.className=h?'sc':'';
 }
+var yrRaf=0;
+main.addEventListener('scroll',function(){
+ if(yrRaf||!$('scrub')||!document.querySelector('#scrub .yr')||$('wave'))return;
+ yrRaf=requestAnimationFrame(function(){yrRaf=0;if($('wave'))return;var els=main.querySelectorAll('[data-month]'),cur=null,top=main.scrollTop+40;
+  for(var i=0;i<els.length;i++){if(els[i].offsetTop<=top)cur=els[i];else break;}
+  if(!cur)cur=els[0];if(!cur)return;var y=cur.getAttribute('data-month').split('-')[0];
+  if(y!==S.scrubYear){S.scrubYear=y;placeScrub();}});
+},{passive:true});
 function renderSide(){
  if(!S.wide){side.innerHTML='';return;}
  var h='<h1 class="ttl" style="font-size:20px;margin:0 0 14px 2px">GALLERY</h1><button class="row'+(S.scope==='all'?' on':'')+'" style="min-height:44px" data-act="sidefolder" data-v="all"><span class="nm" style="font-size:14px">All photos</span><span class="ct" style="font-size:12px">'+photos.length+'</span></button>';
@@ -889,7 +905,7 @@ document.addEventListener('keydown',function(e){if(!viewer.classList.contains('o
  function start(e){
   var sc=e.target.closest('#scrub');if(!sc)return;
   var cr=col_.getBoundingClientRect();
-  items=[].slice.call(sc.querySelectorAll('button'));if(items.length<2)return;
+  items=[].slice.call(sc.querySelectorAll('button[data-act="jump"]'));if(items.length<2)return;
   cen=items.map(function(b){var r=b.getBoundingClientRect();return r.top-cr.top+r.height/2;});
   var max=main.scrollHeight-main.clientHeight;
   tops=items.map(function(b){var el=main.querySelector('[data-month="'+b.getAttribute('data-v')+'"]');return el?Math.max(0,Math.min(max,el.offsetTop-6)):0;});
@@ -976,6 +992,7 @@ document.addEventListener('click',function(e){
   case 'fltclear':S.flt={};S.isoR=null;go(function(){},'back');break;
   case 'scopeall':go(function(){S.scope='all';S.multi=null;},'back');break;
   case 'cols':{if(Date.now()-holdAt<700)break;var cyc=S.wide?[5,6,4]:[3,4,5];S.cols=cyc[(cyc.indexOf(cols())+1)%3];appEl.style.setProperty('--cols',S.cols);renderAll(true);break;}
+  case 'year':{S.scrubYear=v;var ye=main.querySelector('[data-month^="'+v+'-"]');if(ye)main.scrollTop=ye.offsetTop-6;placeScrub();buzz('select');break;}
   case 'jump':{var el=main.querySelector('[data-month="'+v+'"]');if(el)main.scrollTop=el.offsetTop-6;break;}
   case 'grant':call('requestAccess').then(function(r){S.access=r.granted?'yes':'no';if(r.granted)loadPhotos();else{renderAll(false);toast('ACCESS WAS NOT ALLOWED');}}).catch(function(){});break;
   case 'retry':S.error='';boot();break;
