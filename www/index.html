@@ -773,13 +773,14 @@ function placeScrub(){
  var h=scrubHTML();if(h){var d=document.createElement('div');d.innerHTML=h;var s=d.firstChild;s.style.top=(main.offsetTop+8)+'px';s.style.height=Math.max(60,main.clientHeight-16)+'px';col_.appendChild(s);}
  main.className=h?'sc':'';
 }
-var yrRaf=0;
+var yrRaf=0,yrLock=0;
 main.addEventListener('scroll',function(){
- if(yrRaf||!$('scrub')||!document.querySelector('#scrub .yr')||$('wave'))return;
+ if(yrRaf||Date.now()<yrLock||!$('scrub')||!document.querySelector('#scrub .yr')||$('wave'))return;
  yrRaf=requestAnimationFrame(function(){yrRaf=0;if($('wave'))return;var els=main.querySelectorAll('[data-month]'),cur=null,top=main.scrollTop+40;
   for(var i=0;i<els.length;i++){if(els[i].offsetTop<=top)cur=els[i];else break;}
   if(!cur)cur=els[0];if(!cur)return;var y=cur.getAttribute('data-month').split('-')[0];
-  if(y!==S.scrubYear){S.scrubYear=y;placeScrub();}});
+  var bot=main.scrollTop+main.clientHeight,seen=false;for(var j=0;j<els.length;j++){if(els[j].getAttribute('data-month').split('-')[0]===S.scrubYear&&els[j].offsetTop>=main.scrollTop-4&&els[j].offsetTop<bot){seen=true;break;}}
+  if(y!==S.scrubYear&&!seen){S.scrubYear=y;placeScrub();}});
 },{passive:true});
 function renderSide(){
  if(!S.wide){side.innerHTML='';return;}
@@ -992,7 +993,7 @@ document.addEventListener('click',function(e){
   case 'fltclear':S.flt={};S.isoR=null;go(function(){},'back');break;
   case 'scopeall':go(function(){S.scope='all';S.multi=null;},'back');break;
   case 'cols':{if(Date.now()-holdAt<700)break;var cyc=S.wide?[5,6,4]:[3,4,5];S.cols=cyc[(cyc.indexOf(cols())+1)%3];appEl.style.setProperty('--cols',S.cols);renderAll(true);break;}
-  case 'year':{S.scrubYear=v;var ye=main.querySelector('[data-month^="'+v+'-"]');if(ye)main.scrollTop=ye.offsetTop-6;placeScrub();buzz('select');break;}
+  case 'year':{S.scrubYear=v;yrLock=Date.now()+900;var ye=main.querySelector('[data-month^="'+v+'-"]');if(ye)main.scrollTop=ye.offsetTop-6;placeScrub();buzz('select');break;}
   case 'jump':{var el=main.querySelector('[data-month="'+v+'"]');if(el)main.scrollTop=el.offsetTop-6;break;}
   case 'grant':call('requestAccess').then(function(r){S.access=r.granted?'yes':'no';if(r.granted)loadPhotos();else{renderAll(false);toast('ACCESS WAS NOT ALLOWED');}}).catch(function(){});break;
   case 'retry':S.error='';boot();break;
