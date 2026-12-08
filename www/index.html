@@ -120,6 +120,7 @@ body.vopen #hint.on{position:absolute;left:0;right:0;bottom:0;z-index:60;backgro
 
 /* ---------- motion, borrowed from POD 042 ---------- */
 @keyframes ghostStep{0%{opacity:0}1%{opacity:.4}45%{opacity:.4}46%{opacity:1}100%{opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes inR{from{transform:translateX(24px)}to{transform:none}}
 @keyframes inL{from{transform:translateX(-24px)}to{transform:none}}
 @keyframes hideThenShow{0%,35%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
@@ -130,19 +131,14 @@ body.vopen #hint.on{position:absolute;left:0;right:0;bottom:0;z-index:60;backgro
 @keyframes bdIn{from{opacity:0}to{opacity:1}}
 @keyframes bdOut{from{opacity:1}to{opacity:0}}
 @keyframes blink{50%{opacity:0}}
-main.leaving{transition:filter .1s ease,transform .1s ease,opacity .1s ease;filter:blur(3px);transform:translateX(14px);opacity:.35}
-main.go-fwd{animation:inR .22s ease}
-main.go-back{animation:inL .22s ease}
-main.go-fwd>*:nth-child(-n+10),main.go-back>*:nth-child(-n+10){animation:ghostStep .28s linear both}
-main.go-fwd>*:nth-child(2),main.go-back>*:nth-child(2){animation-delay:.05s}
-main.go-fwd>*:nth-child(3),main.go-back>*:nth-child(3){animation-delay:.1s}
-main.go-fwd>*:nth-child(4),main.go-back>*:nth-child(4){animation-delay:.15s}
-main.go-fwd>*:nth-child(n+5),main.go-back>*:nth-child(n+5){animation-delay:.2s}
+main.leaving{transition:opacity .09s ease-out;opacity:0}
+main.go-fwd{animation:fadeIn .2s ease-out}
+main.go-back{animation:fadeIn .2s ease-out}
 .wipe{animation:hideThenShow .24s steps(6,end) both}
 .caret::after{content:"_";opacity:.6;animation:blink 1s steps(1) infinite}
 .tile{transition:transform .1s ease}
 .tile:active{transform:scale(.96)}
-.tile.ld{animation:ghostStep .28s linear both}
+.tile.ld{animation:fadeIn .22s ease-out both}
 .tile{transition:transform .14s}
 .tile.sel{transform:scale(.88);outline:1.5px solid var(--tx);outline-offset:3px;z-index:1}
 .tile.sel::after{content:"";position:absolute;left:6px;top:6px;width:20px;height:20px;box-sizing:border-box;background:var(--tx)!important;border:1px solid var(--tx)!important}
@@ -814,8 +810,8 @@ function renderAll2(keep){
  if(S.dir){var dd=S.dir;S.dir='';anim(dd);waveIn();}
 }
 function waveIn(){if(reduced()||!main.animate)return;var H=window.innerHeight||800,els=main.querySelectorAll('.tile,.frow,.ccard,.row,.lbl,.newqf,.hidhd');
- for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0)continue;if(r.top>H)break;var d=Math.max(0,Math.min(420,(r.top-60)/H*380));
-  try{els[i].animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:300,delay:d,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'});}catch(e){}}}
+ for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0)continue;if(r.top>H)break;var d=Math.max(0,Math.min(200,(r.top-60)/H*200));
+  try{els[i].animate([{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:260,delay:d,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});}catch(e){}}}
 
 /* ---------- thumbnails, loaded only for what is on screen ---------- */
 function applyThumb(id){var u=THUMB[id];if(!u)return;var els=main.querySelectorAll('.tile[data-id="'+id+'"],.fth[data-id="'+id+'"]');for(var i=0;i<els.length;i++){els[i].style.backgroundImage='url("'+u+'")';els[i].classList.add('ld');}}
