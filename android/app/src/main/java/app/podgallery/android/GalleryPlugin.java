@@ -710,10 +710,11 @@ public class GalleryPlugin extends Plugin {
 
     private static final String[] DIR_ROOTS = {"Pictures", "DCIM", "Download"};
 
+    /** Empty means nothing but the system's own bookkeeping files. Trashed photos (.trashed-*) keep a folder non-empty on purpose. */
     private static boolean onlyHidden(File d) {
         String[] n = d.list();
         if (n == null) return false;
-        for (String x : n) if (!x.startsWith(".")) return false;
+        for (String x : n) if (!x.equals(".nomedia") && !x.equals(".thumbnails")) return false;
         return true;
     }
 
@@ -766,10 +767,10 @@ public class GalleryPlugin extends Plugin {
                     o.put("gone", true);
                 } else if (!d.isDirectory() || !onlyHidden(d)) {
                     o.put("ok", false);
-                    o.put("why", "not empty");
+                    o.put("why", "still holds files");
                 } else {
                     File[] hid = d.listFiles();
-                    if (hid != null) for (File h : hid) h.delete();
+                    if (hid != null) for (File h : hid) { if (h.getName().equals(".nomedia")) h.delete(); else if (h.isDirectory()) h.delete(); }
                     o.put("ok", d.delete());
                     if (d.exists()) o.put("why", "Android would not let the app delete it");
                 }
@@ -778,5 +779,30 @@ public class GalleryPlugin extends Plugin {
                 call.reject("delete failed: " + t);
             }
         });
+    }
+
+    /** Share photos by id through Android's share sheet. */
+    @PluginMethod
+    public void shareIds(final PluginCall call) {
+        try {
+            JSArray ids = call.getArray("ids");
+            java.util.ArrayList<android.net.Uri> uris = new java.util.ArrayList<>();
+            for (int i = 0; i < ids.length(); i++) {
+                long id = ids.getLong(i);
+                uris.add(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id));
+            }
+            if (uris.isEmpty()) { call.reject("nothing to share"); return; }
+            android.content.Intent it = new android.content.Intent(uris.size() == 1 ? android.content.Intent.ACTION_SEND : android.content.Intent.ACTION_SEND_MULTIPLE);
+            it.setType("image/*");
+            if (uris.size() == 1) it.putExtra(android.content.Intent.EXTRA_STREAM, uris.get(0));
+            else it.putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, uris);
+            it.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            android.content.Intent ch = android.content.Intent.createChooser(it, "Share");
+            ch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(ch);
+            call.resolve();
+        } catch (Throwable t) {
+            call.reject("share failed: " + t);
+        }
     }
 }
