@@ -865,7 +865,7 @@ function zApply(anim){var img=$('vimg');img.style.transition=anim?'transform .2s
 function zClamp(){var st=$('vstage'),img=$('vimg'),SW=st.clientWidth,SH=st.clientHeight,nw=img.naturalWidth||SW,nh=img.naturalHeight||SH,r=Math.min(SW/nw,SH/nh),fw=nw*r,fh=nh*r;
  var mx=Math.max(0,(fw*Z.s-SW)/2),my=Math.max(0,(fh*Z.s-SH)/2);Z.x=Math.max(-mx,Math.min(mx,Z.x));Z.y=Math.max(-my,Math.min(my,Z.y));}
 function zFull(){var p=V.list[V.i];if(!p||FULL[p.id]||FULL['p'+p.id])return;FULL['p'+p.id]=1;var tok=V.tok;
- call('display',{id:p.id,mod:p.m,size:6144,quality:98}).then(function(r){FULL[p.id]=src(r.path);if(tok===V.tok&&Z.s>1){var img=$('vimg'),t=Z;var im=new Image();im.onload=function(){if(tok===V.tok){img.src=FULL[p.id];}};im.src=FULL[p.id];}}).catch(function(){});}
+ call('original',{id:p.id,mod:p.m}).then(function(r){return {path:r.path};}).catch(function(){return call('display',{id:p.id,mod:p.m,size:6144,quality:98});}).then(function(r){FULL[p.id]=src(r.path);if(tok===V.tok&&Z.s>1){var img=$('vimg'),t=Z;var im=new Image();im.onload=function(){if(tok===V.tok){img.src=FULL[p.id];}};im.src=FULL[p.id];}}).catch(function(){});}
 function zAt(px,py,s2){var st=$('vstage'),b=st.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,k=s2/Z.s;
  Z.x=(px-cx)-k*(px-cx-Z.x);Z.y=(py-cy)-k*(py-cy-Z.y);Z.s=s2;zClamp();}
 (function(){
@@ -994,8 +994,8 @@ document.addEventListener('click',function(e){
   case 'tab':
    if(v==='filter'){buzz('press');openFilter();break;}
    {var order=['timeline','folders','colours','filter'],dr=order.indexOf(v)>=order.indexOf(S.tab)?'fwd':'back';go(function(){S.tab=v;},dr);}break;
-  case 'openfolder':if(Date.now()-holdAt<800)break;if(fselIds().length){if(S.fsel[v])delete S.fsel[v];else S.fsel[v]=1;buzz('tick');renderAll(true);break;}go(function(){S.scope=v;S.tab='timeline';},'fwd');break;
-  case 'sidefolder':go(function(){S.scope=v;S.tab='timeline';},'fwd');break;
+  case 'openfolder':if(Date.now()-holdAt<800)break;if(fselIds().length){if(S.fsel[v])delete S.fsel[v];else S.fsel[v]=1;buzz('tick');renderAll(true);break;}go(function(){S.fromF=(S.tab==='folders');S.scope=v;S.tab='timeline';},'fwd');break;
+  case 'sidefolder':go(function(){S.fromF=false;S.scope=v;S.tab='timeline';},'fwd');break;
   case 'colpick':S.flt.col=[v];S.group='date';go(function(){S.tab='timeline';},'fwd');break;
   case 'cscope':S.scope=v;renderAll(true);break;
   case 'cmon':S.mon=v;renderAll(true);break;
@@ -1004,7 +1004,7 @@ document.addEventListener('click',function(e){
   case 'flt':{var g=b.getAttribute('data-g'),arr=S.flt[g]||(S.flt[g]=[]),ix=arr.indexOf(v);if(ix>=0)arr.splice(ix,1);else arr.push(v);afterFlt();break;}
   case 'grp':S.group=v;if(S.mv==='flt')afterFlt();else go(function(){},'fwd');break;
   case 'fltclear':S.flt={};S.isoR=null;go(function(){},'back');break;
-  case 'scopeall':go(function(){S.scope='all';S.multi=null;},'back');break;
+  case 'scopeall':go(function(){S.scope='all';S.multi=null;S.fromF=false;},'back');break;
   case 'cols':{if(Date.now()-holdAt<700)break;var cyc=S.wide?[5,6,4]:[3,4,5];S.cols=cyc[(cyc.indexOf(cols())+1)%3];appEl.style.setProperty('--cols',S.cols);renderAll(true);break;}
   case 'year':{S.scrubYear=v;yrLock=Date.now()+900;var ye=main.querySelector('[data-month^="'+v+'-"]');if(ye)main.scrollTop=ye.offsetTop-6;placeScrub();buzz('select');break;}
   case 'jump':{var el=main.querySelector('[data-month="'+v+'"]');if(el)main.scrollTop=el.offsetTop-6;break;}
@@ -1031,7 +1031,7 @@ document.addEventListener('click',function(e){
    S.delArm='';var qn=null;QF.forEach(function(q){if(qfRel(q)===v)qn=q;});
    call('removeDir',{rel:v}).then(function(r){if(r&&r.ok){if(qn){QF=QF.filter(function(q){return q!==qn;});saveQF();}S.empt=(S.empt||[]).filter(function(d){return d!==v;});lg('ACT','deleted empty folder');toast('FOLDER DELETED FROM THE PHONE');buzz('confirm');}else{toast('NOT DELETED · '+((r&&r.why)||'UNKNOWN').toUpperCase());buzz('nope');}renderAll(true);}).catch(function(e){toast('NOT DELETED · '+((e&&e.message)||'ERROR').toUpperCase());renderAll(true);});break;}
   case 'selshare':{var sid=selIds();if(!sid.length)break;call('shareIds',{ids:sid}).catch(function(e){lg('ERR','share: '+(e&&e.message?e.message:e));toast('COULD NOT SHARE');});break;}
-  case 'fview':{var vi=fselIds();if(!vi.length)break;var m={};vi.forEach(function(id){m[id]=1;});buzz('confirm');S.fsel={};go(function(){S.multi=m;S.scope='all';S.tab='timeline';},'fwd');break;}
+  case 'fview':{var vi=fselIds();if(!vi.length)break;var m={};vi.forEach(function(id){m[id]=1;});buzz('confirm');S.fsel={};go(function(){S.fromF=(S.tab==='folders');S.multi=m;S.scope='all';S.tab='timeline';},'fwd');break;}
   case 'frename':{if(fselIds().length!==1){toast('PICK ONE FOLDER TO RENAME');break;}S.mv='ren';tools.innerHTML=renHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;}
   case 'fdelete':{if(!fselIds().length)break;S.mv='fdel';tools.innerHTML=fdelHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;}
   case 'renamego':{var fid=fselIds()[0],f0=folders[fid],nn=qfClean(($('renin')||{}).value||'');if(!f0||!nn){toast('NAME THE FOLDER FIRST');break;}
@@ -1086,7 +1086,7 @@ try{
    else if(fselIds().length){S.fsel={};renderAll(true);}
    else if(viewer.classList.contains('open'))vclose();
    else if(S.tab!=='timeline'){go(function(){S.tab='timeline';},'back');}
-   else if(S.multi||S.scope!=='all'){go(function(){S.scope='all';S.multi=null;},'back');}
+   else if(S.multi||S.scope!=='all'){var bf=S.fromF;go(function(){S.scope='all';S.multi=null;S.fromF=false;if(bf)S.tab='folders';},'back');}
    else if(AP.minimizeApp)AP.minimizeApp();else AP.exitApp();
   });
   AP.addListener('appStateChange',function(s){if(s&&s.isActive&&S.access==='yes')loadPhotos(true);});
