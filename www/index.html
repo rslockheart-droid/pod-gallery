@@ -131,9 +131,9 @@ body.vopen #hint.on{position:absolute;left:0;right:0;bottom:0;z-index:60;backgro
 @keyframes bdIn{from{opacity:0}to{opacity:1}}
 @keyframes bdOut{from{opacity:1}to{opacity:0}}
 @keyframes blink{50%{opacity:0}}
-main.leaving{transition:opacity .2s ease-out;opacity:0}
-main.go-fwd{animation:fadeIn .5s ease-out}
-main.go-back{animation:fadeIn .5s ease-out}
+#main.leaving{transition:opacity .2s ease-out;opacity:0}
+#main.go-fwd{animation:fadeIn .5s ease-out}
+#main.go-back{animation:fadeIn .5s ease-out}
 .wipe{animation:hideThenShow .24s steps(6,end) both}
 .caret::after{content:"_";opacity:.6;animation:blink 1s steps(1) infinite}
 .tile{transition:transform .1s ease}
@@ -806,10 +806,10 @@ function renderAll2(keep){
  placeScrub();
  main.scrollTop=keep?sc:0;
  observeTiles();
- if(S.dir){var dd=S.dir;S.dir='';anim(dd);waveIn();}
+ if(S.dir){var dd=S.dir;S.dir='';anim(dd);requestAnimationFrame(function(){requestAnimationFrame(waveIn);});}
 }
 function waveIn(){if(reduced()||!main.animate)return;var H=window.innerHeight||800,els=main.querySelectorAll('.tile,.frow,.ccard,.row,.lbl,.newqf,.hidhd');
- for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0)continue;if(r.top>H)break;var d=Math.max(0,Math.min(520,(r.top-60)/H*520));
+ for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0||r.top>H)continue;var d=Math.max(0,Math.min(520,(r.top-60)/H*520));
   try{els[i].animate([{opacity:0,transform:'translateY(22px) scale(.96)'},{opacity:1,transform:'none'}],{duration:650,delay:d,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});}catch(e){}}}
 
 /* ---------- thumbnails, loaded only for what is on screen ---------- */
