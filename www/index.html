@@ -643,7 +643,7 @@ function helpNow(){
  if(viewer.classList.contains('open'))return ['PINCH OR DOUBLE-TAP TO ZOOM · SWIPE SIDEWAYS FOR THE NEXT PHOTO · DRAG DOWN TO CLOSE','THE SQUARE TOP RIGHT: SHARE, MOVE, DELETE, DETAILS, BACKGROUND','TAP THE PHOTO TO HIDE OR SHOW THE BUTTONS'];
  var l;
  if(S.tab==='folders')l=['TAP A FOLDER TO OPEN IT · BACK RETURNS HERE','HOLD A FOLDER TO SELECT · THEN HIDE, RENAME OR DELETE','VIEW TOGETHER MIXES CHOSEN FOLDERS BY DATE','HOLD THE CORNER SQUARE FOR TOOLS'];
- else if(S.tab==='colours')l=['TAP A GROUP TO OPEN IT','FOLDER AND MONTH CHIPS NARROW THE GROUPS'];
+ else if(S.tab==='colours')l=['TAP A GROUP TO OPEN IT · BACK RETURNS HERE','FOLDER AND MONTH CHIPS NARROW THE GROUPS'];
  else if(S.tab==='filter')l=['TAP SETTINGS TO NARROW THE GRID','SORT BY ANYTHING UNDER SORT BY'];
  else l=['TAP TO OPEN · HOLD A PHOTO TO SELECT','TAP A DATE WHILE SELECTING TO PICK THE DAY','SLIDE ON THE RIGHT EDGE TO SCRUB MONTHS · TAP A YEAR TO OPEN IT','HOLD THE CORNER SQUARE FOR TOOLS'];
  return l;
@@ -808,8 +808,8 @@ function renderAll2(keep){
  observeTiles();
  if(S.dir){var dd=S.dir;S.dir='';anim(dd);requestAnimationFrame(function(){requestAnimationFrame(waveIn);});}
 }
-function waveIn(){if(reduced()||!main.animate)return;var H=window.innerHeight||800,els=main.querySelectorAll('.tile,.frow,.ccard,.row,.lbl,.newqf,.hidhd');
- for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0||r.top>H)continue;var d=Math.max(0,Math.min(520,(r.top-60)/H*520));
+function waveIn(){if(reduced()||!main.animate)return;var H=window.innerHeight||800,n=0,els=main.querySelectorAll('.tile,.frow,.ccard,.row,.lbl,.newqf,.hidhd');
+ for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if(r.bottom<0||r.top>H)continue;var d=Math.min(520,n*55);n++;
   try{els[i].animate([{opacity:0,transform:'translateY(22px) scale(.96)'},{opacity:1,transform:'none'}],{duration:650,delay:d,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});}catch(e){}}}
 
 /* ---------- thumbnails, loaded only for what is on screen ---------- */
@@ -858,7 +858,7 @@ function showV(){
  img.src=FULL[p.id]||DISP[p.id]||MID[p.id]||THUMB[p.id]||'';
  $('vcount').textContent=(V.i+1)+' / '+V.list.length;
  var d=new Date(p.t),f=folders[p.f];
- $('vinfo').innerHTML='<div class="a">'+dayLabel(p.t)+' '+d.getFullYear()+' · '+pad(d.getHours())+':'+pad(d.getMinutes())+'</div><div class="b">'+(p.w&&p.h?p.w+' × '+p.h+' · ':'')+esc(f?f.name:'')+'</div>'+(metaLine(p)?'<div class="b">'+esc(metaLine(p))+'</div>':'')+'<div class="b" id="vq">'+(FULL[p.id]?'SHOWING THE ORIGINAL FILE':DISP[p.id]?'SHOWING A LARGE COPY':MID[p.id]?'SHOWING A PREVIEW':'LOADING')+'</div>';
+ $('vinfo').innerHTML='<div class="a">'+dayLabel(p.t)+' '+d.getFullYear()+' · '+pad(d.getHours())+':'+pad(d.getMinutes())+'</div><div class="b">'+(p.w&&p.h?p.w+' × '+p.h+' · ':'')+esc(f?f.name:'')+'</div>'+(metaLine(p)?'<div class="b">'+esc(metaLine(p))+'</div>':'');
  if(!DISP[p.id]){
   if(!MID[p.id])call('display',{id:+p.id,mod:p.m,size:1280,quality:92}).then(function(r){MID[p.id]=src(r.path);if(tok===V.tok&&!DISP[p.id]){img.src=MID[p.id];vq(tok,'PREVIEW · '+bn(r.path)+' · LOADING THE ORIGINAL');}}).catch(function(){});
   call('original',{id:+p.id,mod:p.m}).then(function(r){DISP[p.id]=FULL[p.id]=src(r.path);if(tok===V.tok){img.src=DISP[p.id];vq(tok,'ORIGINAL · '+bn(r.path));}}).catch(function(er){lg('ERR','original failed: '+(er&&er.message||er));vq(tok,'ORIGINAL FAILED · SHOWING A LARGE COPY');
@@ -1002,10 +1002,10 @@ document.addEventListener('click',function(e){
  switch(a){
   case 'tab':
    if(v==='filter'){buzz('press');openFilter();break;}
-   {var order=['timeline','folders','colours','filter'],dr=order.indexOf(v)>=order.indexOf(S.tab)?'fwd':'back';go(function(){S.tab=v;},dr);}break;
-  case 'openfolder':if(Date.now()-holdAt<800)break;if(fselIds().length){if(S.fsel[v])delete S.fsel[v];else S.fsel[v]=1;buzz('tick');renderAll(true);break;}go(function(){S.fromF=(S.tab==='folders');S.scope=v;S.tab='timeline';},'fwd');break;
-  case 'sidefolder':go(function(){S.fromF=false;S.scope=v;S.tab='timeline';},'fwd');break;
-  case 'colpick':S.flt.col=[v];S.group='date';go(function(){S.tab='timeline';},'fwd');break;
+   {var order=['timeline','folders','colours','filter'],dr=order.indexOf(v)>=order.indexOf(S.tab)?'fwd':'back';go(function(){S.tab=v;S.fromT='';},dr);}break;
+  case 'openfolder':if(Date.now()-holdAt<800)break;if(fselIds().length){if(S.fsel[v])delete S.fsel[v];else S.fsel[v]=1;buzz('tick');renderAll(true);break;}go(function(){S.fromT=(S.tab==='folders'?'folders':'');S.scope=v;S.tab='timeline';},'fwd');break;
+  case 'sidefolder':go(function(){S.fromT='';S.scope=v;S.tab='timeline';},'fwd');break;
+  case 'colpick':S.flt.col=[v];S.group='date';go(function(){S.fromT='colours';S.tab='timeline';},'fwd');break;
   case 'cscope':S.scope=v;renderAll(true);break;
   case 'cmon':S.mon=v;renderAll(true);break;
   case 'fltshow':closeTools();go(function(){S.tab='timeline';},'fwd');break;
@@ -1013,7 +1013,7 @@ document.addEventListener('click',function(e){
   case 'flt':{var g=b.getAttribute('data-g'),arr=S.flt[g]||(S.flt[g]=[]),ix=arr.indexOf(v);if(ix>=0)arr.splice(ix,1);else arr.push(v);afterFlt();break;}
   case 'grp':S.group=v;if(S.mv==='flt')afterFlt();else go(function(){},'fwd');break;
   case 'fltclear':S.flt={};S.isoR=null;go(function(){},'back');break;
-  case 'scopeall':go(function(){S.scope='all';S.multi=null;S.fromF=false;},'back');break;
+  case 'scopeall':go(function(){S.scope='all';S.multi=null;S.fromT='';},'back');break;
   case 'cols':{if(Date.now()-holdAt<700)break;var cyc=S.wide?[5,6,4]:[3,4,5];S.cols=cyc[(cyc.indexOf(cols())+1)%3];appEl.style.setProperty('--cols',S.cols);renderAll(true);break;}
   case 'year':{S.scrubYear=v;yrLock=Date.now()+900;var ye=main.querySelector('[data-month^="'+v+'-"]');if(ye)main.scrollTop=ye.offsetTop-6;placeScrub();buzz('select');break;}
   case 'jump':{var el=main.querySelector('[data-month="'+v+'"]');if(el)main.scrollTop=el.offsetTop-6;break;}
@@ -1040,7 +1040,7 @@ document.addEventListener('click',function(e){
    S.delArm='';var qn=null;QF.forEach(function(q){if(qfRel(q)===v)qn=q;});
    call('removeDir',{rel:v}).then(function(r){if(r&&r.ok){if(qn){QF=QF.filter(function(q){return q!==qn;});saveQF();}S.empt=(S.empt||[]).filter(function(d){return d!==v;});lg('ACT','deleted empty folder');toast('FOLDER DELETED FROM THE PHONE');buzz('confirm');}else{toast('NOT DELETED · '+((r&&r.why)||'UNKNOWN').toUpperCase());buzz('nope');}renderAll(true);}).catch(function(e){toast('NOT DELETED · '+((e&&e.message)||'ERROR').toUpperCase());renderAll(true);});break;}
   case 'selshare':{var sid=selIds();if(!sid.length)break;call('shareIds',{ids:sid.map(Number)}).catch(function(e){lg('ERR','share: '+(e&&e.message?e.message:e));toast('COULD NOT SHARE');});break;}
-  case 'fview':{var vi=fselIds();if(!vi.length)break;var m={};vi.forEach(function(id){m[id]=1;});buzz('confirm');S.fsel={};go(function(){S.fromF=(S.tab==='folders');S.multi=m;S.scope='all';S.tab='timeline';},'fwd');break;}
+  case 'fview':{var vi=fselIds();if(!vi.length)break;var m={};vi.forEach(function(id){m[id]=1;});buzz('confirm');S.fsel={};go(function(){S.fromT=(S.tab==='folders'?'folders':'');S.multi=m;S.scope='all';S.tab='timeline';},'fwd');break;}
   case 'frename':{if(fselIds().length!==1){toast('PICK ONE FOLDER TO RENAME');break;}S.mv='ren';tools.innerHTML=renHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;}
   case 'fdelete':{if(!fselIds().length)break;S.mv='fdel';tools.innerHTML=fdelHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;}
   case 'renamego':{var fid=fselIds()[0],f0=folders[fid],nn=qfClean(($('renin')||{}).value||'');if(!f0||!nn){toast('NAME THE FOLDER FIRST');break;}
@@ -1095,7 +1095,7 @@ try{
    else if(fselIds().length){S.fsel={};renderAll(true);}
    else if(viewer.classList.contains('open'))vclose();
    else if(S.tab!=='timeline'){go(function(){S.tab='timeline';},'back');}
-   else if(S.multi||S.scope!=='all'){var bf=S.fromF;go(function(){S.scope='all';S.multi=null;S.fromF=false;if(bf)S.tab='folders';},'back');}
+   else if(S.multi||S.scope!=='all'||S.fromT){var bt=S.fromT;go(function(){S.scope='all';S.multi=null;if(bt==='colours'){S.flt.col=[];}S.fromT='';if(bt)S.tab=bt;},'back');}
    else if(AP.minimizeApp)AP.minimizeApp();else AP.exitApp();
   });
   AP.addListener('appStateChange',function(s){if(s&&s.isActive&&S.access==='yes')loadPhotos(true);});
