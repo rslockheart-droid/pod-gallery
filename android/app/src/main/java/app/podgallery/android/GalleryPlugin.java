@@ -261,8 +261,17 @@ public class GalleryPlugin extends Plugin {
         });
     }
 
+    private static Long idOf(PluginCall call) {
+        try {
+            Object o = call.getData().opt("id");
+            if (o == null) return null;
+            if (o instanceof Number) return ((Number) o).longValue();
+            return Long.parseLong(String.valueOf(o).trim());
+        } catch (Throwable t) { return null; }
+    }
+
     private void displayNow(PluginCall call) {
-        Long id = call.getLong("id");
+        Long id = idOf(call);
         Long mod = call.getLong("mod", 0L);
         int size = call.getInt("size", 2048);
         int quality = call.getInt("quality", 90);
@@ -812,7 +821,7 @@ public class GalleryPlugin extends Plugin {
     public void original(final PluginCall call) {
         calls.execute(() -> {
             try {
-                Long id = call.getLong("id");
+                Long id = idOf(call);
                 Long mod = call.getLong("mod", 0L);
                 if (id == null) { call.reject("id missing"); return; }
                 Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);
@@ -861,7 +870,7 @@ public class GalleryPlugin extends Plugin {
     public void setWallpaper(final PluginCall call) {
         calls.execute(() -> {
             try {
-                Long id = call.getLong("id");
+                Long id = idOf(call);
                 int which = call.getInt("which", 3);
                 if (id == null) { call.reject("id missing"); return; }
                 Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), id);

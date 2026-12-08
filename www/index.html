@@ -854,10 +854,10 @@ function showV(){
  var d=new Date(p.t),f=folders[p.f];
  $('vinfo').innerHTML='<div class="a">'+dayLabel(p.t)+' '+d.getFullYear()+' · '+pad(d.getHours())+':'+pad(d.getMinutes())+'</div><div class="b">'+(p.w&&p.h?p.w+' × '+p.h+' · ':'')+esc(f?f.name:'')+'</div>'+(metaLine(p)?'<div class="b">'+esc(metaLine(p))+'</div>':'')+'<div class="b" id="vq">'+(FULL[p.id]?'SHOWING THE ORIGINAL FILE':DISP[p.id]?'SHOWING A LARGE COPY':MID[p.id]?'SHOWING A PREVIEW':'LOADING')+'</div>';
  if(!DISP[p.id]){
-  if(!MID[p.id])call('display',{id:p.id,mod:p.m,size:1280,quality:92}).then(function(r){MID[p.id]=src(r.path);if(tok===V.tok&&!DISP[p.id]){img.src=MID[p.id];vq(tok,'SHOWING A PREVIEW · LOADING THE ORIGINAL');}}).catch(function(){});
-  call('original',{id:p.id,mod:p.m}).then(function(r){DISP[p.id]=FULL[p.id]=src(r.path);if(tok===V.tok){img.src=DISP[p.id];vq(tok,'SHOWING THE ORIGINAL FILE');}}).catch(function(er){lg('ERR','original failed: '+(er&&er.message||er));vq(tok,'ORIGINAL FAILED · SHOWING A LARGE COPY');
-   call('display',{id:p.id,mod:p.m,size:4096,quality:98}).then(function(r){DISP[p.id]=src(r.path);if(tok===V.tok)img.src=DISP[p.id];}).catch(function(){});});}
- [1,-1].forEach(function(d2){var q=V.list[V.i+d2];if(q&&!DISP[q.id]&&!MID[q.id])call('display',{id:q.id,mod:q.m,size:1280,quality:92}).then(function(r){MID[q.id]=src(r.path);}).catch(function(){});});
+  if(!MID[p.id])call('display',{id:+p.id,mod:p.m,size:1280,quality:92}).then(function(r){MID[p.id]=src(r.path);if(tok===V.tok&&!DISP[p.id]){img.src=MID[p.id];vq(tok,'SHOWING A PREVIEW · LOADING THE ORIGINAL');}}).catch(function(){});
+  call('original',{id:+p.id,mod:p.m}).then(function(r){DISP[p.id]=FULL[p.id]=src(r.path);if(tok===V.tok){img.src=DISP[p.id];vq(tok,'SHOWING THE ORIGINAL FILE');}}).catch(function(er){lg('ERR','original failed: '+(er&&er.message||er));vq(tok,'ORIGINAL FAILED · SHOWING A LARGE COPY');
+   call('display',{id:+p.id,mod:p.m,size:4096,quality:98}).then(function(r){DISP[p.id]=src(r.path);if(tok===V.tok)img.src=DISP[p.id];}).catch(function(){});});}
+ [1,-1].forEach(function(d2){var q=V.list[V.i+d2];if(q&&!DISP[q.id]&&!MID[q.id])call('display',{id:+q.id,mod:q.m,size:1280,quality:92}).then(function(r){MID[q.id]=src(r.path);}).catch(function(){});});
 }
 function vgo(d){var n=V.i+d;if(n<0||n>=V.list.length){buzz('nope');return false;}V.i=n;showV();buzz('tick');return true;}
 function vclose(){if(!viewer.classList.contains('open')||viewer.classList.contains('closing'))return;if(reduced()){viewer.classList.remove('open');return;}viewer.classList.add('closing');setTimeout(function(){viewer.classList.remove('open','closing');},240);}
@@ -866,7 +866,7 @@ function zApply(anim){var img=$('vimg');img.style.transition=anim?'transform .2s
 function zClamp(){var st=$('vstage'),img=$('vimg'),SW=st.clientWidth,SH=st.clientHeight,nw=img.naturalWidth||SW,nh=img.naturalHeight||SH,r=Math.min(SW/nw,SH/nh),fw=nw*r,fh=nh*r;
  var mx=Math.max(0,(fw*Z.s-SW)/2),my=Math.max(0,(fh*Z.s-SH)/2);Z.x=Math.max(-mx,Math.min(mx,Z.x));Z.y=Math.max(-my,Math.min(my,Z.y));}
 function zFull(){var p=V.list[V.i];if(!p||FULL[p.id]||FULL['p'+p.id])return;FULL['p'+p.id]=1;var tok=V.tok;
- call('original',{id:p.id,mod:p.m}).then(function(r){return {path:r.path};}).catch(function(){return call('display',{id:p.id,mod:p.m,size:6144,quality:98});}).then(function(r){FULL[p.id]=src(r.path);if(tok===V.tok&&Z.s>1){var img=$('vimg'),t=Z;var im=new Image();im.onload=function(){if(tok===V.tok){img.src=FULL[p.id];}};im.src=FULL[p.id];}}).catch(function(){});}
+ call('original',{id:+p.id,mod:p.m}).then(function(r){return {path:r.path};}).catch(function(){return call('display',{id:+p.id,mod:p.m,size:6144,quality:98});}).then(function(r){FULL[p.id]=src(r.path);if(tok===V.tok&&Z.s>1){var img=$('vimg'),t=Z;var im=new Image();im.onload=function(){if(tok===V.tok){img.src=FULL[p.id];}};im.src=FULL[p.id];}}).catch(function(){});}
 function zAt(px,py,s2){var st=$('vstage'),b=st.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,k=s2/Z.s;
  Z.x=(px-cx)-k*(px-cx-Z.x);Z.y=(py-cy)-k*(py-cy-Z.y);Z.s=s2;zClamp();}
 (function(){
@@ -1013,12 +1013,12 @@ document.addEventListener('click',function(e){
   case 'retry':S.error='';boot();break;
   case 'vmenu':$('vdd').classList.toggle('open');buzz('select');break;
   case 'vshare':case 'vmove':case 'vdel':case 'vdet':case 'vwall':{var vp=V.list[V.i];$('vdd').classList.remove('open');if(!vp)break;SEL={};SEL[vp.id]=1;
-   if(a==='vshare'){call('shareIds',{ids:[vp.id]}).catch(function(e){lg('ERR','share: '+(e&&e.message?e.message:e));toast('COULD NOT SHARE');});SEL={};}
+   if(a==='vshare'){call('shareIds',{ids:[+vp.id]}).catch(function(e){lg('ERR','share: '+(e&&e.message?e.message:e));toast('COULD NOT SHARE');});SEL={};}
    else if(a==='vmove'){S.mv='move';tools.innerHTML=moveHTML();openSheet();}
    else if(a==='vdet'){S.mv='det';tools.innerHTML=detHTML();openSheet();}
    else if(a==='vwall'){S.mv='wall';tools.innerHTML=wallHTML();openSheet();}
    else doDelete();break;}
-  case 'wallset':{var wp=V.list[V.i];if(!wp)break;var wh=+v;S.mv=false;closeTools();toast('SETTING BACKGROUND…');call('setWallpaper',{id:wp.id,which:wh}).then(function(){buzz('confirm');toast(wh===1?'HOME SCREEN SET':wh===2?'LOCK SCREEN SET':'HOME AND LOCK SCREEN SET');}).catch(function(e){lg('ERR','wallpaper: '+(e&&e.message?e.message:e));toast('COULD NOT SET BACKGROUND · SEE THE PROBLEM LOG');buzz('nope');});break;}
+  case 'wallset':{var wp=V.list[V.i];if(!wp)break;var wh=+v;S.mv=false;closeTools();toast('SETTING BACKGROUND…');call('setWallpaper',{id:+wp.id,which:wh}).then(function(){buzz('confirm');toast(wh===1?'HOME SCREEN SET':wh===2?'LOCK SCREEN SET':'HOME AND LOCK SCREEN SET');}).catch(function(e){lg('ERR','wallpaper: '+(e&&e.message?e.message:e));toast('COULD NOT SET BACKGROUND · SEE THE PROBLEM LOG');buzz('nope');});break;}
   case 'vclose':$('vdd').classList.remove('open');vclose();break;
   case 'vprev':vgo(-1);break;
   case 'vnext':vgo(1);break;
@@ -1031,7 +1031,7 @@ document.addEventListener('click',function(e){
   case 'delempty':{if(S.delArm!==v){S.delArm=v;clearTimeout(window._da);window._da=setTimeout(function(){S.delArm='';if(S.tab==='folders')renderAll(true);},4000);buzz('nope');renderAll(true);break;}
    S.delArm='';var qn=null;QF.forEach(function(q){if(qfRel(q)===v)qn=q;});
    call('removeDir',{rel:v}).then(function(r){if(r&&r.ok){if(qn){QF=QF.filter(function(q){return q!==qn;});saveQF();}S.empt=(S.empt||[]).filter(function(d){return d!==v;});lg('ACT','deleted empty folder');toast('FOLDER DELETED FROM THE PHONE');buzz('confirm');}else{toast('NOT DELETED · '+((r&&r.why)||'UNKNOWN').toUpperCase());buzz('nope');}renderAll(true);}).catch(function(e){toast('NOT DELETED · '+((e&&e.message)||'ERROR').toUpperCase());renderAll(true);});break;}
-  case 'selshare':{var sid=selIds();if(!sid.length)break;call('shareIds',{ids:sid}).catch(function(e){lg('ERR','share: '+(e&&e.message?e.message:e));toast('COULD NOT SHARE');});break;}
+  case 'selshare':{var sid=selIds();if(!sid.length)break;call('shareIds',{ids:sid.map(Number)}).catch(function(e){lg('ERR','share: '+(e&&e.message?e.message:e));toast('COULD NOT SHARE');});break;}
   case 'fview':{var vi=fselIds();if(!vi.length)break;var m={};vi.forEach(function(id){m[id]=1;});buzz('confirm');S.fsel={};go(function(){S.fromF=(S.tab==='folders');S.multi=m;S.scope='all';S.tab='timeline';},'fwd');break;}
   case 'frename':{if(fselIds().length!==1){toast('PICK ONE FOLDER TO RENAME');break;}S.mv='ren';tools.innerHTML=renHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;}
   case 'fdelete':{if(!fselIds().length)break;S.mv='fdel';tools.innerHTML=fdelHTML();tools.classList.remove('closing');dim.classList.remove('closing');tools.classList.add('open');dim.classList.add('open');break;}
